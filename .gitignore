@@ -64,3 +64,19 @@ dkms.conf
 **/*.PcbDocPreview
 **/*.PrjPcbVariants
 **/*.log
+
+
+# Backups automaticos do Altium
+**/*.SchDoc.Zip
+**/*.PcbLib.Zip
+**/*.SchLib.Zip
+**/*.LibPkg.Zip
+**/*.PrjPcb.Zip
+
+# Previas e arquivos auxiliares
+**/*.SchDocPreview
+**/*.PcbDocPreview
+**/*.PrjPcbStructure
+
+# Pacotes ZIP de bibliotecas externas
+**/Bibliotecas_Externas/*.zip
