@@ -53,3 +53,14 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+
+# Arquivos temporários e gerados pelo Altium
+**/History/
+**/Project Outputs*/
+**/__Previews/
+**/*.PrjPcbStructure
+**/*.SchDocPreview
+**/*.PcbDocPreview
+**/*.PrjPcbVariants
+**/*.log
