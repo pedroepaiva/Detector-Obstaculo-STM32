@@ -1,0 +1,23 @@
+----------------------------------------------------------------------------------------------------------------------------------
+NCDrill File Report For: Detector_Obstaculos_STM32_PCB.PcbDoc   12/12/2026  20:05:45
+----------------------------------------------------------------------------------------------------------------------------------
+
+Layer Pair : Top Layer to Bottom Layer
+ASCII Plated RoundHoles File : Detector_Obstaculos_STM32_PCB-Plated.TXT
+ASCII Non-Plated RoundHoles File : Detector_Obstaculos_STM32_PCB-NonPlated.TXT
+
+Tool       Hole Size               Hole Tolerance               Hole Type       Hole Count   Plated         Tool Travel
+----------------------------------------------------------------------------------------------------------------------------------
+T1      0.4mm (16mil)                                             Round             2         PTH        43.30mm (1.70inch)
+T2      0.7mm (28mil)                                             Round             2         PTH        5.00mm (0.20inch)
+T3      0.8mm (31mil)                                             Round             4         PTH        17.06mm (0.67inch)
+T4      0.85mm (33mil)                                            Round             16        PTH        255.60mm (10.06inch)
+T5      0.9mm (35mil)                                             Round             8         PTH        52.37mm (2.06inch)
+T6      1mm (39mil)                                               Round             62        PTH        331.73mm (13.06inch)
+T7      1.05mm (41mil)                                            Round             4         PTH        77.39mm (3.05inch)
+T8      1.1mm (43mil)                                             Round             3         PTH        5.08mm (0.20inch)
+T9      3.2mm (126mil)                                            Round             4         NPTH       195.20mm (7.69inch)
+----------------------------------------------------------------------------------------------------------------------------------
+Totals                                                                              105
+
+Total Processing Time (hh:mm:ss) : 00:00:00
