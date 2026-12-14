@@ -1,4 +1,3 @@
-
 # Sistema Embarcado de Detecção de Obstáculos com Alertas Sonoros e Vibrotáteis
 
 **Disciplina:** Sistemas Embarcados I  
@@ -6,9 +5,9 @@
 **Responsável:** Pedro Emílio de Paula Paiva  
 **Professor:** Daniel Pereira de Carvalho  
 **Data prevista de entrega:** 14/12/2026  
-**Última atualização:** 28/11/2026  
+**Última atualização:** 13/12/2026  
 
-**Status atual:** Esquemático desenvolvido e validado preliminarmente no Altium Designer. Revisão da alimentação e dos footprints em andamento. Desenvolvimento da PCB, firmware e testes experimentais pendentes.
+**Status atual:** Hardware REV1 concluído no Altium Designer, com validação do esquemático sem erros ou advertências e DRC com zero violações nas regras verificadas. PCB enviada para fabricação em 13/12/2026. Estrutura inicial do firmware publicada; montagem, implementação completa e testes experimentais pendentes.
 
 ---
 
@@ -74,7 +73,7 @@ flowchart TD
     D["ST-Link / SWD"] --> BP
 ```
 
-O diagrama representa a arquitetura funcional planejada. A distribuição definitiva da alimentação ainda será revisada.
+O diagrama representa a arquitetura funcional da REV1. A capacidade da alimentação será verificada em bancada.
 
 ### 1.5 Funcionamento previsto
 
@@ -139,7 +138,7 @@ O projeto foi desenvolvido no **Altium Designer**, com o esquemático dividido e
 
 | Folha | Descrição | Situação |
 |---|---|---|
-| `01_Alimentacao.SchDoc` | Redes de alimentação e referência de terra | Em revisão |
+| `01_Alimentacao.SchDoc` | Folha reservada à alimentação; símbolos isolados removidos na revisão final | Validada |
 | `02_STM32.SchDoc` | Módulo Black Pill STM32F411CEU6 | Desenvolvida |
 | `03_Sensor_HCSR04.SchDoc` | Sensor ultrassônico e divisor resistivo | Desenvolvida |
 | `04_LEDs.SchDoc` | LEDs de sinalização e resistores limitadores | Desenvolvida |
@@ -177,19 +176,19 @@ O divisor utiliza:
 
 A tensão de saída é calculada por:
 
-\[
+$$
 V_{out}=V_{in}\frac{R_2}{R_1+R_2}
-\]
+$$
 
 Considerando uma entrada de 5 V:
 
-\[
+$$
 V_{out}=5\frac{18}{10+18}
-\]
+$$
 
-\[
+$$
 V_{out}\approx3,21\text{ V}
-\]
+$$
 
 Essa solução permite reduzir o nível do sinal antes de conectá-lo à entrada do microcontrolador.
 
@@ -215,7 +214,7 @@ Os modelos selecionados foram:
 
 A polaridade dos terminais foi conferida no esquemático, considerando as diferenças de pinagem entre os modelos.
 
-A compatibilidade dimensional dos footprints será verificada novamente antes da fabricação da PCB.
+Os footprints foram definidos para a REV1; a compatibilidade com os exemplares adquiridos deverá ser confirmada na montagem.
 
 ### 2.5 Botões de controle
 
@@ -250,9 +249,9 @@ Os principais componentes são:
 | R6 | 100 Ω | Resistor em série com Gate |
 | R7 | 100 kΩ | Resistor pull-down |
 | D4 | 1N5819 | Proteção contra tensão induzida |
-| U2 | MCP1702-3002E/TO | Regulador de 3 V |
-| C1 | 1 µF | Capacitor de entrada |
-| C2 | 10 µF | Capacitor de saída |
+| U2 | AMS1117 ajustável, SOT-223 | Regulador do motor |
+| C1, C2, C3 | 10 µF, 47 µF e 100 nF (associação por referência a conferir) | Filtragem e desacoplamento |
+| R10, R11, R12 | Valores e funções individuais a conferir no esquemático REV1 | Rede associada ao circuito de alertas/alimentação |
 | J2 | Conexão do motor | Integração do motor à PCB |
 
 O sinal `MOTOR_CTRL` foi associado ao pino **PB5** do STM32.
@@ -261,9 +260,9 @@ O resistor pull-down mantém o MOSFET desligado quando o pino de controle não e
 
 O diodo Schottky foi incluído como proteção contra os efeitos indutivos do motor.
 
-Foi selecionado um regulador MCP1702 de saída nominal de 3 V para alimentar o motor.
+Na REV1, o MCP1702 inicialmente previsto foi substituído pelo AMS1117 ajustável em SOT-223. A saída pretendida é de aproximadamente 3 V. O dimensionamento final dos resistores e a tensão efetiva de saída devem ser conferidos antes de conectar o motor.
 
-**Ponto de atenção:** a corrente de partida do motor e a capacidade de fornecimento de corrente do regulador ainda precisam ser verificadas antes da montagem definitiva.
+**Ponto de atenção:** a corrente de partida do motor e a capacidade de fornecimento de corrente do regulador ainda precisam ser verificadas antes da energização do motor.
 
 ### 2.7 Buzzer
 
@@ -279,6 +278,7 @@ Os principais componentes são:
 | R8 | 100 Ω | Resistor em série com Gate |
 | R9 | 100 kΩ | Resistor pull-down |
 | BZ1 | Buzzer ativo 5 V | Alerta sonoro |
+| D5 | Diodo de proteção (modelo a conferir) | Proteção do circuito de acionamento |
 
 O sinal `BUZZER_CTRL` foi associado ao pino **PB6** do STM32.
 
@@ -286,7 +286,7 @@ Foi utilizado provisoriamente um componente comercial com footprint disponível 
 
 Entretanto, o modelo físico do buzzer será confirmado após a compra.
 
-O footprint e a polaridade deverão ser revisados antes da fabricação.
+O footprint foi definido na REV1; a polaridade e o encaixe do componente físico deverão ser conferidos antes da soldagem.
 
 ### 2.8 Comunicação UART
 
@@ -347,29 +347,18 @@ A configuração da USART será realizada diretamente pelos registradores, sem u
 
 ### 2.9 Alimentação do sistema
 
-Inicialmente, foram definidas as seguintes redes:
+A REV1 prevê alimentação principal de 5 V pela USB-C da Black Pill, com alimentação lógica interna de 3,3 V e regulador dedicado ao motor.
 
 | Rede | Função |
 |---|---|
-| `USB_5V` | Alimentação dos dispositivos de 5 V e entrada do regulador do motor |
-| `3V3` | Alimentação lógica do STM32 |
-| `MOTOR_3V` | Alimentação regulada do motor vibratório |
-| `GND` | Referência comum dos circuitos |
+| `USB_5V` | Sensor, buzzer e entrada do regulador do motor |
+| `3V3` | Alimentação lógica interna do módulo Black Pill; sem interligação externa dos pinos 3V3 na REV1 |
+| `MOTOR_3V` | Saída regulada destinada ao motor |
+| `GND` | Referência comum, com plano na Bottom Layer |
 
-Está sendo considerada a utilização da porta USB-C da própria Black Pill para fornecer a alimentação principal do sistema.
+Foram realizadas medições de continuidade entre os pinos de mesma alimentação da Black Pill. Com resistência de referência das pontas de 2,5 Ω, foram observados 2,6 Ω entre os pinos de 5 V, entre os pinos de 3,3 V e entre os pinos GND, indicando continuidade compatível com interligação interna. Isso não comprova a capacidade de fornecimento de corrente.
 
-Essa alternativa poderá simplificar o projeto, evitando a necessidade de uma fonte externa dedicada.
-
-Entretanto, ainda é necessário verificar:
-
-- Disponibilidade dos 5 V nos pinos da versão utilizada da Black Pill;
-- Capacidade de corrente da alimentação USB;
-- Corrente consumida pelos dispositivos;
-- Compatibilidade com o regulador de 3 V;
-- Distribuição correta das redes de alimentação;
-- Comportamento elétrico quando outros equipamentos estiverem conectados.
-
-A definição final da alimentação será realizada após a aquisição e verificação da Black Pill e dos demais componentes.
+Antes da montagem definitiva, verificar a tensão de saída do regulador, corrente de partida do motor, consumo total, aquecimento e capacidade da alimentação USB. Evitar alimentação simultânea por fontes distintas sem verificar o circuito do módulo.
 
 ### 2.10 Bibliotecas e footprints
 
@@ -396,31 +385,45 @@ Os arquivos de bibliotecas externas estão organizados em:
 
 `hardware/Altium/Bibliotecas_Externas/`
 
-Os footprints personalizados serão conferidos com os componentes físicos antes da fabricação da PCB.
+Os footprints foram definidos para fabricação. A conferência com os componentes físicos permanece necessária antes da soldagem.
 
 ### 2.11 Verificação do esquemático
 
-Foi utilizada a ferramenta de validação do Altium Designer para identificar problemas de conexão entre os componentes e as folhas do esquemático.
+A validação do Altium identificou inicialmente objetos de alimentação isolados, corrigidos durante a reorganização do projeto. Em 12/12/2026, a compilação final apresentou **0 erros e 0 advertências**.
 
-Durante o desenvolvimento, foram corrigidos problemas relacionados a:
+A comparação esquemático–PCB (ECO) não propôs alterações de conectividade ou componentes; foram apresentadas somente duas alterações de regras Supply Nets, não executadas.
 
-- Redes com apenas um terminal;
-- Conexões entre folhas;
-- Identificação de sinais;
-- Interligação dos circuitos de acionamento;
-- Conexões da interface UART.
+### 2.12 PCB REV1 e arquivos de fabricação
 
-Na última validação realizada, o Altium apresentou:
+| Parâmetro | Especificação de projeto |
+|---|---|
+| Dimensões | 80 × 60 mm |
+| Camadas | 2 |
+| Substrato | FR-4 |
+| Espessura nominal | 1,6 mm |
+| Cobre nominal | 1 oz |
+| Largura mínima geral de trilha | 0,30 mm |
+| Largura mínima das redes de alimentação e motor | 0,50 mm |
+| Clearance elétrico | 0,30 mm |
+| Plano de terra | Bottom Layer |
+| Vias de GND | Diâmetro 0,80 mm; furo 0,40 mm |
+| Fixação | 4 furos não metalizados de 3,20 mm |
+| DRC | 0 violações nas regras verificadas |
 
-**0 erros reportados.**
+O layout inclui roteamento nas duas faces, plano de GND, áreas de exclusão de cobre nos furos mecânicos e serigrafia superior. Os Gerbers e NC Drill foram regenerados após a reorganização dos arquivos. O pacote contém seis Gerbers e dois arquivos de furação, com 105 posições de furo (101 originalmente destinadas à metalização e quatro mecânicas).
 
-Foram identificados avisos relacionados a objetos de alimentação isolados, que serão tratados durante a revisão final da alimentação.
+- [Projeto Altium](hardware/Altium/Detector_Obstaculos_STM32/)
+- [Gerbers e furação](hardware/Fabricacao/Gerbers/)
+- [Relatórios de validação](hardware/Fabricacao/Relatorios/)
+- [Pacote REV1](hardware/Fabricacao/Detector_Obstaculos_STM32_REV1.zip)
 
-A validação ERC será repetida após essas correções.
+### 2.13 Limitação da fabricação contratada
 
-É importante destacar que a ausência de erros no ERC não comprova, isoladamente, a compatibilidade elétrica e mecânica de todos os componentes.
+A fabricação contratada em 13/12/2026 prevê uma PCB dupla face **sem metalização dos furos**. A especificação de fabricação difere, portanto, da premissa de continuidade entre camadas utilizada no CAD.
 
-Antes da fabricação, serão verificadas as pinagens, dimensões dos footprints, tensões e correntes dos circuitos.
+Será necessário identificar todas as transições entre faces e estabelecer continuidade por condutores soldados nas duas faces, inclusive nas vias de GND de Q1 e Q2. Nos componentes passantes e conectores, verificar o acesso aos pads superiores antes de instalar os corpos plásticos e o módulo Black Pill. Quando o acesso for inviável, avaliar uma interligação alternativa antes da montagem.
+
+Antes de energizar a placa, verificar continuidade das redes, isolamento entre alimentações e GND e ausência de curtos. A aprovação ERC/DRC não comprova a continuidade da placa fabricada sem metalização nem o funcionamento físico do protótipo.
 
 ---
 
@@ -470,34 +473,17 @@ A utilização do módulo deverá ser confirmada com o professor para garantir a
 
 **Evidências:** sete arquivos `.SchDoc`, projeto `.PrjPcb` e validação ERC.
 
-**Situação:** esquemático desenvolvido, com revisão final de alimentação e footprints pendente.
+**Situação:** esquemático REV1 validado; conferência física pendente.
 
 ### 3.3 Desenvolvimento da PCB
 
-Será desenvolvida uma PCB própria de duas camadas no Altium Designer.
+Foi desenvolvida uma PCB própria de duas camadas no Altium Designer, com contorno, posicionamento, roteamento, plano de terra, regras de largura e espaçamento, furos de fixação e visualização 3D.
 
-O desenvolvimento incluirá:
+**Solução adotada:** PCB REV1 de 80 × 60 mm com integração da Black Pill e dos componentes externos.
 
-- Definição do contorno da placa;
-- Posicionamento dos componentes;
-- Distribuição das redes de alimentação;
-- Roteamento dos sinais;
-- Utilização de plano de terra;
-- Definição das larguras das trilhas;
-- Verificação dos espaçamentos elétricos;
-- Conferência dos footprints;
-- Execução do DRC;
-- Geração dos arquivos Gerber;
-- Geração dos arquivos de furação;
-- Elaboração da lista de materiais.
+**Evidências:** `.PcbDoc`, relatório DRC com zero violações, Gerbers e arquivos de furação publicados. A BOM definitiva ainda deverá ser conferida.
 
-O layout será iniciado após a aquisição e conferência dos principais componentes físicos.
-
-**Solução prevista:** PCB de duas camadas com a Black Pill e os demais componentes.
-
-**Evidências previstas:** arquivo `.PcbDoc`, DRC, visualização 3D, Gerbers, arquivos de furação e BOM.
-
-**Situação:** não iniciado.
+**Situação:** layout concluído e fabricação solicitada; montagem e validação física pendentes.
 
 ### 3.4 Utilização de GPIOs
 
@@ -532,7 +518,7 @@ A escrita nas saídas poderá utilizar o registrador BSRR, permitindo realizar o
 
 **Evidências previstas:** mapeamento no esquemático, código-fonte dos drivers e testes funcionais.
 
-**Situação:** hardware desenvolvido; firmware e testes pendentes.
+**Situação:** hardware desenvolvido e estrutura inicial dos drivers GPIO/RCC publicada; testes pendentes.
 
 ### 3.5 Barramento de comunicação obrigatório
 
@@ -583,7 +569,7 @@ O projeto utilizará acesso direto aos registradores para a configuração dos p
 
 **Evidências previstas:** código-fonte, Makefile, testes de integração e demonstração funcional.
 
-**Situação:** arquitetura definida; implementação pendente.
+**Situação:** estrutura inicial publicada; implementação integral e integração pendentes.
 
 ### 3.7 Depuração, testes e documentação
 
@@ -620,18 +606,18 @@ A documentação incluirá:
 
 **Solução prevista:** validação experimental e documentação técnica.
 
-**Situação:** documentação inicial e ERC realizados; testes experimentais pendentes.
+**Situação:** documentação, ERC e DRC realizados; testes experimentais pendentes.
 
 ### 3.8 Resumo do atendimento
 
 | Requisito | Evidência principal | Situação |
 |---|---|---|
 | 3.1 — STM32 | Seleção e esquemático da Black Pill | Desenvolvido |
-| 3.2 — Esquemático | Sete folhas e ERC | Em revisão final |
-| 3.3 — PCB | Layout, DRC e Gerbers | Pendente |
-| 3.4 — GPIO | Mapeamento de pinos e drivers | Hardware desenvolvido |
+| 3.2 — Esquemático | Sete folhas e ERC | Validado |
+| 3.3 — PCB | Layout, DRC e Gerbers | REV1 enviada para fabricação |
+| 3.4 — GPIO | Mapeamento de pinos e drivers | Estrutura inicial publicada |
 | 3.5 — UART | Esquemático, driver e testes | Hardware desenvolvido |
-| 3.6 — Integração | Firmware e testes funcionais | Pendente |
+| 3.6 — Integração | Firmware e testes funcionais | Em desenvolvimento |
 | 3.7 — Validação | Medições, depuração e relatório | Parcialmente desenvolvido |
 
 Os requisitos serão considerados integralmente atendidos somente após a implementação e apresentação das evidências correspondentes.
@@ -642,39 +628,26 @@ Os requisitos serão considerados integralmente atendidos somente após a implem
 
 ### 4.1 Situação geral
 
-**Última atualização:** 28/11/2026
+**Última atualização:** 13/12/2026
 
-O projeto encontra-se na etapa de conclusão e revisão do esquemático eletrônico.
-
-As sete folhas foram desenvolvidas e publicadas no repositório GitHub.
-
-O projeto passou por uma validação no Altium Designer sem erros reportados, mas ainda necessita de revisão da alimentação e conferência final dos componentes e footprints.
-
-O desenvolvimento da PCB e do firmware será realizado nas próximas etapas.
+A REV1 foi concluída, validada no CAD e enviada para fabricação. Os arquivos editáveis, Gerbers, furação e relatórios foram publicados na branch `main`. A estrutura inicial do firmware também foi publicada em commit separado. A montagem e os testes físicos ainda não foram realizados.
 
 ### 4.2 Acompanhamento por etapa
 
 | Etapa | Status | Evidências |
 |---|---|---|
-| Elaboração da proposta | Concluída | README inicial |
-| Definição da arquitetura | Concluída preliminarmente | Diagrama de blocos |
-| Escolha do STM32 | Concluída | STM32F411CEU6 |
-| Seleção dos componentes | Concluída preliminarmente | Esquemáticos e lista de materiais |
-| Desenvolvimento do esquemático | Concluído preliminarmente | Sete folhas `.SchDoc` |
-| Validação ERC | Realizada | Zero erros reportados |
-| Revisão da alimentação | Em andamento | Análise da USB da Black Pill |
-| Revisão de footprints | Em andamento | Bibliotecas comerciais e personalizadas |
-| Aquisição dos componentes | Planejada | Lista de compras |
-| Layout da PCB | Não iniciado | A desenvolver |
-| Verificação DRC | Não realizada | Pendente do layout |
-| Firmware GPIO | Não iniciado | A desenvolver |
-| Firmware temporizadores | Não iniciado | A desenvolver |
-| Firmware HC-SR04 | Não iniciado | A desenvolver |
-| Firmware UART | Não iniciado | A desenvolver |
-| Integração dos alertas | Não realizada fisicamente | A testar |
-| Testes experimentais | Não realizados | A desenvolver |
-| Depuração GDB/OpenOCD | Não realizada | A desenvolver |
-| Relatório final | Não iniciado | A desenvolver |
+| Proposta, arquitetura e seleção do STM32 | Concluídas | README e esquemático |
+| Esquemático | Concluído | Sete folhas `.SchDoc` |
+| ERC | Concluído | Zero erros e advertências |
+| Alimentação e footprints | Revisão de projeto concluída | REV1; testes físicos pendentes |
+| Aquisição dos componentes | Em andamento | Inventário a consolidar |
+| Layout e DRC | Concluídos | `.PcbDoc`, zero violações |
+| Gerbers e NC Drill | Concluídos | Pacote REV1 |
+| Fabricação | Solicitada | Orçamento aprovado |
+| Firmware GPIO/RCC | Estrutura inicial publicada | Código-fonte |
+| Temporizadores, HC-SR04 e UART | Pendentes de implementação/validação | A desenvolver |
+| Montagem, integração e testes | Pendentes | A realizar |
+| Depuração e relatório final | Pendentes | A realizar |
 
 ### 4.3 Diário de desenvolvimento
 
@@ -710,7 +683,7 @@ O desenvolvimento da PCB e do firmware será realizado nas próximas etapas.
 - Inclusão do conector de três pinos;
 - Validação das conexões elétricas no Altium.
 
-#### 25 a 28/11/2026 — Revisão dos componentes e documentação
+#### #### 25 a 28/11/2026 — Revisão dos componentes e documentação
 
 - Pesquisa de bibliotecas comerciais;
 - Substituição dos LEDs por componentes comerciais;
@@ -724,6 +697,22 @@ O desenvolvimento da PCB e do firmware será realizado nas próximas etapas.
 - Publicação dos esquemáticos no GitHub;
 - Atualização do README com o andamento do projeto.
 
+#### 09 a 12/12/2026 — Revisão e finalização da PCB
+
+- Revisão de componentes, footprints e alimentação do motor;
+- Finalização do roteamento, plano de GND, vias e furos de fixação;
+- Correção das violações de conectividade, furação e serigrafia;
+- DRC com zero violações e inspeção 3D;
+- Reorganização dos arquivos do Altium e validação dos vínculos;
+- Reexportação dos Gerbers e NC Drill e criação do ZIP REV1.
+
+#### 13/12/2026 — Fabricação e versionamento
+
+- Aprovação do orçamento de R$ 71,88 para uma PCB sem furos metalizados;
+- Commit do hardware REV1 e commit separado da estrutura inicial do firmware;
+- Sincronização e publicação na branch `main`;
+- Registro da necessidade de interligações manuais entre faces na montagem.
+
 ### 4.4 Dificuldades e decisões técnicas
 
 Durante o desenvolvimento do esquemático, foram identificadas algumas dificuldades.
@@ -732,7 +721,7 @@ Durante o desenvolvimento do esquemático, foram identificadas algumas dificulda
 
 Nem todos os componentes encontrados nas bibliotecas comerciais possuíam footprints disponíveis para utilização no Altium.
 
-Nesses casos, optou-se por manter componentes e footprints personalizados, com revisão dimensional prevista antes da fabricação.
+Nesses casos, optou-se por manter componentes e footprints personalizados, com conferência dimensional física ainda necessária antes da montagem.
 
 **Compatibilidade dos componentes**
 
@@ -748,9 +737,9 @@ A capacidade de fornecimento de corrente do circuito ainda será verificada.
 
 **Alimentação principal**
 
-Está sendo considerada a utilização da USB da própria Black Pill como fonte de alimentação do sistema.
+A REV1 prevê a USB da Black Pill como fonte de alimentação do sistema.
 
-Essa decisão depende da verificação da placa física e da corrente consumida pelos dispositivos.
+A capacidade de corrente e as tensões deverão ser verificadas em bancada.
 
 **Organização do repositório**
 
@@ -760,22 +749,14 @@ O arquivo `.gitignore` foi atualizado para evitar o envio desnecessário desses 
 
 ### 4.5 Próximas etapas
 
-As próximas atividades são:
-
-1. Adquirir os componentes eletrônicos;
-2. Conferir as dimensões e pinagens dos componentes físicos;
-3. Definir a alimentação definitiva;
-4. Revisar os footprints personalizados e comerciais;
-5. Desenvolver o layout da PCB;
-6. Realizar o DRC;
-7. Gerar Gerbers, arquivos de furação e BOM;
-8. Implementar os drivers GPIO;
-9. Implementar os temporizadores e a leitura do HC-SR04;
-10. Implementar a comunicação UART;
-11. Integrar o controle dos alertas;
-12. Realizar testes funcionais;
-13. Executar a depuração por SWD;
-14. Elaborar o relatório e finalizar a documentação.
+1. Consolidar o inventário e adquirir componentes faltantes.
+2. Receber a PCB e conferir dimensões, furação e acabamento.
+3. Planejar e executar as interligações entre faces sem metalização.
+4. Montar os componentes e testar continuidade e isolamento antes de energizar.
+5. Medir as tensões de alimentação e verificar corrente e aquecimento.
+6. Completar os drivers, temporização, HC-SR04, UART e lógica dos alertas.
+7. Realizar testes funcionais e depuração SWD.
+8. Consolidar BOM, resultados e relatório final.
 
 ---
 
@@ -799,8 +780,9 @@ As quantidades de compra poderão incluir unidades extras para testes e substitu
 | Botões táteis NO | 2 | Controle |
 | Conversor USB-UART CP2102 ou equivalente | 1 | Comunicação com computador |
 | MOSFET AO3400A | 2 | Acionamento dos alertas |
-| Regulador MCP1702-3002E/TO | 1 | Alimentação do motor |
-| Diodo 1N5819 | 1 | Proteção do motor |
+| Regulador AMS1117 ajustável (SOT-223) | 1 | Alimentação do motor |
+| Diodo D4 (1N5819 previsto) | 1 | Proteção do motor |
+| Diodo D5 (modelo a conferir) | 1 | Proteção do buzzer |
 
 ### 5.2 Resistores
 
@@ -811,7 +793,8 @@ As quantidades de compra poderão incluir unidades extras para testes e substitu
 | R3, R4, R5 | 470 Ω | 3 |
 | R6, R8 | 100 Ω | 2 |
 | R7, R9 | 100 kΩ | 2 |
-| **Total** | | **9** |
+| R10, R11, R12 | A conferir no esquemático REV1 | 3 |
+| **Total** | | **12** |
 
 Os resistores serão selecionados conforme seus valores, potência e dimensões físicas.
 
@@ -819,12 +802,11 @@ Os resistores serão selecionados conforme seus valores, potência e dimensões 
 
 | Referência | Valor | Quantidade |
 |---|---|---|
-| C1 | 1 µF | 1 |
-| C2 | 10 µF | 1 |
+| C1, C2, C3 (associação a confirmar) | 10 µF, 47 µF e 100 nF | 3 (uma unidade de cada valor) |
 
 Os capacitores fazem parte do circuito regulador de alimentação do motor.
 
-As especificações de tensão, encapsulamento e compatibilidade com o regulador serão verificadas antes da compra definitiva.
+Os valores acima correspondem à seleção relatada durante o desenvolvimento. Confirmar a associação por referência, tensão nominal, encapsulamento e compatibilidade com o regulador no esquemático REV1 antes da montagem.
 
 ### 5.4 Conectores e acessórios
 
@@ -839,6 +821,8 @@ As especificações de tensão, encapsulamento e compatibilidade com o regulador
 | ST-Link para programação e depuração | 1 |
 | Protoboard | 1 |
 | PCB de duas camadas | 1 |
+| Fio de cobre estanhável para interligações entre faces | Conforme necessidade |
+| Parafusos e espaçadores compatíveis com furos de 3,2 mm | 4 conjuntos |
 
 A lista será consolidada em uma BOM definitiva após a revisão dos componentes e footprints.
 
@@ -855,25 +839,21 @@ O CP2102N e o motor 310-103 são referências técnicas preliminares. Os modelos
 
 ## 6. Cronograma
 
-O projeto será desenvolvido individualmente, com entrega prevista para **14 de dezembro de 2026**.
+A entrega acadêmica permanece prevista para **14/12/2026**. O cronograma abaixo distingue o planejamento original do andamento registrado.
 
-| Período | Atividade | Status |
+| Período | Atividade | Status em 13/12 |
 |---|---|---|
-| 16 a 19/11 | Proposta, requisitos e seleção inicial dos componentes | Concluída |
-| 19 a 25/11 | Desenvolvimento do esquemático e validação ERC | Concluída preliminarmente |
-| 25 a 30/11 | Revisão dos componentes, footprints e alimentação | Em andamento |
-| 23 a 30/11 | Testes iniciais de GPIO e periféricos | Pendente |
-| 26/11 a 03/12 | Desenvolvimento da PCB, DRC, Gerbers e BOM | Pendente |
-| 01 a 08/12 | Implementação dos drivers e integração do firmware | Pendente |
-| 08 a 11/12 | Testes instrumentais e depuração | Pendente |
-| 11 a 13/12 | Relatório e documentação final | Pendente |
-| 14/12 | Entrega final | Pendente |
+| 16 a 19/11 | Proposta e requisitos | Concluída |
+| 19 a 25/11 | Esquemático e validação inicial | Concluída |
+| 25 a 30/11 | Revisão de componentes e alimentação | Revisada na REV1 |
+| 23 a 30/11 | Testes iniciais de GPIO e periféricos | Validação pendente |
+| 26/11 a 12/12 | PCB, DRC e arquivos de fabricação | Concluída em 12/12 |
+| 01 a 13/12 | Firmware | Estrutura inicial publicada |
+| 13/12 | Solicitação de fabricação | Concluída |
+| 14/12 | Entrega acadêmica prevista | Pendente |
+| Após recebimento da placa | Montagem, integração e testes | Pendente |
 
-O cronograma representa o planejamento inicial atualizado com as etapas já realizadas.
-
-As atividades de hardware e firmware poderão ocorrer parcialmente em paralelo.
-
-Eventuais mudanças serão registradas no diário de desenvolvimento.
+O prazo informado pelo fabricante é de três dias após aprovação. Assim, a conclusão física não está prevista a tempo da data original de entrega. Não há confirmação de prorrogação nem de data efetiva de recebimento.
 
 ---
 
@@ -896,7 +876,7 @@ Para avaliar o funcionamento do protótipo, foram definidos critérios técnicos
 | Esquemático | ERC sem erros não justificados | Altium Designer |
 | PCB | DRC sem erros | Altium Designer |
 
-Os critérios representam metas de desenvolvimento.
+Os critérios representam metas de desenvolvimento. Até 13/12/2026, somente as verificações de CAD foram concluídas (ERC sem erros/advertências e DRC com zero violações nas regras verificadas). Os demais critérios ainda não possuem resultados experimentais.
 
 Os resultados experimentais serão registrados e comparados com os valores previstos, incluindo limitações e dificuldades encontradas.
 
@@ -915,24 +895,42 @@ Detector-Obstaculo-STM32/
 ├── .gitignore
 │
 ├── hardware/
-│   └── Altium/
-│       ├── Detector_Obstaculos_STM32/
-│       │   ├── 01_Alimentacao.SchDoc
-│       │   ├── 02_STM32.SchDoc
-│       │   ├── 03_Sensor_HCSR04.SchDoc
-│       │   ├── 04_LEDs.SchDoc
-│       │   ├── 05_Botoes.SchDoc
-│       │   ├── 06_Alertas.SchDoc
-│       │   ├── 07_UART.SchDoc
-│       │   └── Detector_Obstaculos_STM32.PrjPcb
-│       │
-│       ├── Bibliotecas_Externas/
-│       │
-│       ├── Biblioteca_Detector_STM32.LibPkg
-│       ├── Componentes_Detector_STM32.SchLib
-│       └── Footprints_Detector_STM32.PcbLib
+│   ├── Altium/
+│   │   ├── Detector_Obstaculos_STM32/
+│   │   │   ├── 01_Alimentacao.SchDoc
+│   │   │   ├── 02_STM32.SchDoc
+│   │   │   ├── 03_Sensor_HCSR04.SchDoc
+│   │   │   ├── 04_LEDs.SchDoc
+│   │   │   ├── 05_Botoes.SchDoc
+│   │   │   ├── 06_Alertas.SchDoc
+│   │   │   ├── 07_UART.SchDoc
+│   │   │   ├── Detector_Obstaculos_STM32.PrjPcb
+│   │   │   ├── Detector_Obstaculos_STM32_PCB.PcbDoc
+│   │   │   └── Detector_Obstaculos_STM32_PCB.PcbLib
+│   │   │
+│   │   ├── Bibliotecas_Externas/
+│   │   │
+│   │   ├── Biblioteca_Detector_STM32.LibPkg
+│   │   ├── Componentes_Detector_STM32.SchLib
+│   │   └── Footprints_Detector_STM32.PcbLib
+│
+│   └── Fabricacao/
+│       ├── Gerbers/
+│       ├── Relatorios/
+│       └── Detector_Obstaculos_STM32_REV1.zip
 │
 ├── firmware/
+│   ├── app/
+│   ├── armv7m/
+│   ├── bsp/
+│   ├── hal/
+│   ├── stm32/
+│   ├── tests/
+│   ├── main.c
+│   ├── startup.c
+│   ├── stm32f411-flash.ld
+│   ├── Makefile
+│   └── README.md
 │
 ├── testes/
 │
@@ -941,7 +939,7 @@ Detector-Obstaculo-STM32/
 
 A estrutura apresentada representa a organização principal dos arquivos. Os arquivos de biblioteca compilada e outros modelos comerciais também poderão estar presentes no diretório de hardware.
 
-As pastas de firmware, testes e documentação serão preenchidas conforme as respectivas etapas forem desenvolvidas.
+A estrutura inicial de firmware está publicada. As pastas de testes experimentais e documentação serão complementadas conforme o andamento.
 
 ### 8.2 Arquivos do Altium
 
@@ -965,7 +963,7 @@ A pasta `docs/` será utilizada para armazenar documentos complementares, como:
 
 ### 8.4 Firmware
 
-A pasta `firmware/` será utilizada para armazenar:
+A pasta `firmware/` contém a estrutura inicial e será complementada com:
 
 - Código-fonte em C;
 - Arquivos de cabeçalho;
@@ -1000,6 +998,8 @@ A pasta `testes/` será utilizada para armazenar:
 | GDB | Depuração e inspeção de registradores |
 | ST-Link | Comunicação SWD com o STM32 |
 | Git/GitHub | Versionamento e documentação |
+| GitHub Desktop | Commits e sincronização do repositório |
+| WSL/Ubuntu | Ambiente de desenvolvimento do firmware |
 
 ### 9.1 Desenvolvimento do firmware
 
@@ -1009,7 +1009,7 @@ Para os periféricos exigidos pela disciplina, especialmente GPIO e UART, não s
 
 O código será organizado de maneira modular, separando as responsabilidades dos drivers e da lógica principal.
 
-**Status:** implementação pendente.
+**Status:** estrutura inicial publicada, incluindo GPIO/RCC, BSP, aplicação inicial, startup, linker e testes. A camada `hal/` do projeto é uma abstração de software; não implica utilização da STM32Cube HAL. A implementação integral ainda está pendente.
 
 ### 9.2 Compilação
 
@@ -1023,7 +1023,7 @@ Após a implementação, esta seção será complementada com:
 - Comandos de compilação;
 - Organização dos arquivos gerados.
 
-**Status:** pendente.
+**Status:** Makefile publicado; compilação completa e resultados dos testes ainda não confirmados. Consultar o README da pasta firmware.
 
 ### 9.3 Gravação
 
@@ -1063,16 +1063,17 @@ A estimativa inicial de custo considera os principais componentes eletrônicos d
 | Conversor USB-UART | R$ 12–25 |
 | LEDs, botões e resistores | R$ 8–18 |
 | MOSFETs, diodos, capacitores e conectores | R$ 15–35 |
-| **Total estimado** | **R$ 96–196** |
+| **Total estimado de componentes** | **R$ 96–196** |
+| Fabricação de uma PCB (orçamento aprovado) | R$ 71,88 |
+| **Estimativa combinada** | **R$ 167,88–267,88** |
 
-Os valores representam estimativas preliminares e não cotações atualizadas.
+Os valores dos componentes permanecem estimativas preliminares. A fabricação de uma unidade foi contratada por R$ 71,88, com prazo informado de três dias após aprovação e sem metalização dos furos. O total combinado não representa o gasto efetivo consolidado.
 
 O total não inclui necessariamente:
 
 - Frete;
 - ST-Link;
 - Ferramentas de montagem;
-- Fabricação da PCB;
 - Componentes adicionais;
 - Eventuais substituições.
 
@@ -1090,21 +1091,26 @@ Os entregáveis previstos para o projeto são:
 - [x] Sete folhas do esquemático (`.SchDoc`);
 - [x] Bibliotecas personalizadas;
 - [x] Inclusão de bibliotecas comerciais;
-- [x] Validação preliminar ERC sem erros reportados;
-- [ ] Revisão final da alimentação e dos footprints;
+- [x] Validação final do esquemático sem erros e advertências;
+- [x] Revisão de projeto da alimentação e dos footprints;
+- [ ] Conferência elétrica e dimensional dos componentes físicos;
 - [ ] Esquemático completo em PDF;
-- [ ] Layout da PCB (`.PcbDoc`);
+- [x] Layout da PCB (`.PcbDoc`);
 - [ ] Layout da PCB em PDF;
-- [ ] Arquivos Gerber;
-- [ ] Arquivos de furação;
+- [x] Arquivos Gerber;
+- [x] Arquivos de furação;
 - [ ] BOM definitiva;
-- [ ] Visualização 3D da PCB;
-- [ ] Verificação DRC.
+- [x] Visualização 3D da PCB;
+- [x] Verificação DRC;
+- [x] Pacote REV1 enviado para fabricação;
+- [ ] Recebimento e montagem da placa sem metalização.
 
 ### Firmware
 
-- [ ] Firmware em linguagem C;
-- [ ] Driver GPIO;
+- [x] Estrutura inicial do firmware em linguagem C publicada;
+- [ ] Firmware completo da aplicação;
+- [x] Estrutura inicial dos drivers GPIO e RCC publicada;
+- [ ] Validação funcional do driver GPIO;
 - [ ] Driver de temporizadores;
 - [ ] Driver UART;
 - [ ] Leitura e processamento do HC-SR04;
@@ -1113,7 +1119,8 @@ Os entregáveis previstos para o projeto são:
 - [ ] Controle do buzzer;
 - [ ] Leitura dos botões;
 - [ ] Recepção e interpretação de comandos UART;
-- [ ] Makefile e instruções de compilação.
+- [x] Makefile e README do firmware publicados;
+- [ ] Confirmar compilação e instruções completas.
 
 ### Testes e validação
 
@@ -1141,11 +1148,11 @@ Confirmar com o professor se a utilização da Black Pill integrada a uma PCB pr
 
 ### 12.2 Alimentação
 
-Definir a utilização da USB da Black Pill como alimentação principal e verificar a capacidade de corrente disponível para os componentes.
+Verificar a alimentação prevista pela USB da Black Pill, a tensão do regulador e a capacidade de corrente disponível para os componentes.
 
 ### 12.3 Regulador do motor
 
-Verificar a compatibilidade do MCP1702-3002E/TO com a corrente nominal e a corrente de partida do motor vibratório.
+Verificar a saída do AMS1117 ajustável, os valores da rede de ajuste, a dissipação térmica e a corrente nominal e de partida do motor vibratório.
 
 ### 12.4 Footprints
 
@@ -1158,9 +1165,9 @@ Conferir as dimensões físicas e a pinagem dos componentes adquiridos, especial
 - Buzzer;
 - Conectores.
 
-### 12.5 Desenvolvimento da PCB
+### 12.5 Montagem da PCB sem metalização
 
-Definir o posicionamento dos componentes, a organização das trilhas e a distribuição dos planos de alimentação e terra.
+Identificar todas as transições entre faces, realizar as interligações manuais necessárias e verificar a acessibilidade dos pads superiores, especialmente sob conectores e Black Pill. Testar continuidade e isolamento antes de energizar.
 
 ### 12.6 Validação experimental
 
@@ -1170,14 +1177,12 @@ Implementar o firmware e comprovar o funcionamento dos periféricos e da comunic
 
 ## 13. Considerações Finais
 
-O projeto tem como objetivo integrar conhecimentos de desenvolvimento de hardware, programação de microcontroladores, comunicação serial, temporizadores e validação experimental.
+O projeto integra conhecimentos de desenvolvimento de hardware, programação por registradores, comunicação serial, temporizadores e validação experimental.
 
-Até o momento, foi desenvolvido o esquemático eletrônico completo em sete folhas, contemplando o módulo STM32F411 Black Pill, sensor HC-SR04, LEDs, botões, motor vibratório, buzzer e comunicação UART.
+A REV1 do hardware foi concluída no Altium Designer, com sete folhas de esquemático, PCB de duas camadas, plano de GND, arquivos de fabricação e relatórios de validação. A compilação do esquemático não apresentou erros ou advertências e o DRC apresentou zero violações nas regras verificadas.
 
-Também foram criadas bibliotecas personalizadas, incorporados componentes comerciais e realizada a validação preliminar das conexões no Altium Designer, sem erros reportados na última verificação.
+A PCB foi enviada para fabricação em 13/12/2026, sem metalização dos furos, condição que exige interligações manuais entre faces e verificação de continuidade durante a montagem. O firmware possui estrutura inicial publicada no GitHub, mas a implementação integral, a montagem e a validação experimental ainda estão pendentes.
 
-As próximas etapas compreendem a aquisição dos componentes, a revisão definitiva da alimentação e dos footprints, o desenvolvimento da PCB, a implementação do firmware por acesso direto aos registradores e os testes experimentais.
+Os resultados de CAD não constituem comprovação de desempenho físico. O projeto permanece um protótipo educacional e demonstrativo, sem certificação para uso como dispositivo de segurança ou auxílio autônomo de mobilidade.
 
-O repositório será atualizado ao longo do desenvolvimento, registrando decisões técnicas, dificuldades, soluções adotadas e evidências dos resultados.
-
-**Entrega prevista: 14 de dezembro de 2026.**
+**Entrega acadêmica prevista: 14 de dezembro de 2026.**
