@@ -1,0 +1,15 @@
+# Artefatos de build
+build/
+deps/
+*.elf
+*.bin
+*.map
+*.o
+*.d
+
+# Backups dos exercicios
+Makefile.orig
+*.orig
+
+# Material do instrutor: nao publicar no repositorio dos alunos
+instrutor/
