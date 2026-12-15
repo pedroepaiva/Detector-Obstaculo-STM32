@@ -1,0 +1,116 @@
+gcc -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_regops.c -o build/test/test_regops
+build/test/test_regops
+test_regops: OK
+gcc -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_delay.c hal/src/delay.c -o build/test/test_delay
+build/test/test_delay
+millis() devolve o relogio         OK
+delay(10) a partir de 0            esperou 11 ticks (pedido: 10)  OK
+delay(1000) a partir de 5000       esperou 1001 ticks (pedido: 1000)  OK
+delay(0) nao trava                 esperou 0 ticks (pedido: 0)  OK
+delay(100) atravessando o estouro  esperou 101 ticks (pedido: 100)  OK
+delay(1) espera um tick inteiro    esperou 2 ticks (minimo: 2)  OK
+test_delay: OK
+gcc -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_alerts.c hal/src/alerts.c -o build/test/test_alerts
+build/test/test_alerts
+
+================================
+TESTES UNITARIOS - ALERTAS
+================================
+test_init: OK
+test_distance: OK
+test_safe: OK
+test_warning: OK
+test_danger: OK
+test_modes: OK
+test_fault: OK
+test_fault_modes: OK
+test_off: OK
+test_overflow: OK
+test_same_state: OK
+test_multiple_intervals: OK
+================================
+test_alerts: OK
+12 grupos de testes aprovados.
+================================
+gcc -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_buttons.c hal/src/buttons.c -o build/test/test_buttons
+build/test/test_buttons
+
+================================
+TESTES UNITARIOS - BOTOES
+================================
+test_init: OK
+test_monitor_press: OK
+test_mode_press: OK
+test_short_press: OK
+test_bounce: OK
+test_long_press: OK
+test_second_press: OK
+test_independent_buttons: OK
+test_simultaneous_buttons: OK
+test_overflow: OK
+test_pending_event: OK
+test_pressed_at_startup: OK
+test_unstable_release: OK
+================================
+test_buttons: OK
+13 grupos de testes aprovados.
+================================
+gcc -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_hc_sr04.c hal/src/hc_sr04.c -o build/test/test_hc_sr04
+build/test/test_hc_sr04
+
+================================
+TESTES UNITARIOS - HC-SR04
+================================
+test_init: OK
+test_trigger: OK
+ECHO: 1000 us | Distancia: 172 mm | OK
+ECHO: 2000 us | Distancia: 343 mm | OK
+ECHO: 5000 us | Distancia: 858 mm | OK
+ECHO: 10000 us | Distancia: 1715 mm | OK
+test_distances: OK
+ECHO: 117 us | Distancia: 20 mm | OK
+test_min_distance: OK
+ECHO: 23324 us | Distancia: 4000 mm | OK
+test_max_distance: OK
+test_below_range: OK
+test_above_range: OK
+test_initial_timeout: OK
+test_rising_timeout: OK
+test_falling_timeout: OK
+test_invalid_argument: OK
+test_overflow: OK
+test_timeout_overflow: OK
+test_previous_echo: OK
+================================
+test_hc_sr04: OK
+14 grupos de testes aprovados.
+================================
+gcc -Itests/mocks -Wall -Wextra -g -Iarmv7m/inc -Ibsp/inc -Ihal/inc -Istm32/inc tests/test_usart.c stm32/src/stm32_usart.c -o build/test/test_usart
+build/test/test_usart
+
+================================
+TESTES UNITARIOS - USART1
+================================
+test_init: OK
+test_invalid_init: OK
+test_baudrate: OK
+test_empty_buffer: OK
+test_single_receive: OK
+test_fifo: OK
+test_full_buffer: OK
+test_buffer_overflow: OK
+test_wraparound: OK
+test_multiple_cycles: OK
+test_receive_errors: OK
+test_pending_error: OK
+test_null_pointer: OK
+test_empty_interrupt: OK
+test_transmit_byte: OK
+test_transmit_string: OK
+test_invalid_string: OK
+test_reinitialization: OK
+================================
+test_usart: OK
+18 grupos de testes aprovados.
+================================
+Todos os seis modulos de testes foram aprovados.
