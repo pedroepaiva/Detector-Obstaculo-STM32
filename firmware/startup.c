@@ -35,9 +35,12 @@
  *   main                               vem de main.o, ligado pelo linker
  *
  * Pontos de atencao:
- *   - a tabela so tem as excecoes do nucleo (ate 0x3c). As interrupcoes dos
- *     perifericos (UART, timers, EXTI...) vem depois e serao acrescentadas
- *     quando o firmware passar a usa-las.
+*   - a tabela contempla as excecoes do nucleo e as
+*     interrupcoes externas do STM32F411.
+*   - a interrupcao do USART1 (IRQ 37) e utilizada
+*     para a recepcao de dados pela comunicacao UART.
+*   - as demais interrupcoes externas ainda nao
+*     utilizadas apontam para default_handler.
  *   - nao ha configuracao de clock: depois do reset o STM32F4 roda no
  *     oscilador interno (HSI, 16 MHz), como declarado em BOARD_SYSCLK_HZ.
  *   - com otimizacao (-O2) o GCC pode trocar os lacos do reset_handler por
@@ -88,6 +91,10 @@ void debugmon_handler  (void) __attribute__ ((weak, alias("default_handler")));
 void pendsv_handler    (void) __attribute__ ((weak, alias("default_handler")));
 void systick_handler   (void) __attribute__ ((weak, alias("default_handler")));
 
+/* Tratador da interrupcao do periferico USART1 */
+
+void usart1_handler(void) __attribute__ ((weak, alias("default_handler")));
+
 /* Tratador padrao: laco infinito (definido no fim do arquivo). */
 
 void default_handler(void);
@@ -136,25 +143,75 @@ extern uint32_t _ebss;      /* Fim da secao .bss */
  * a regiao da FLASH. Sem const, a secao seria gravavel ("WA").
  *****************************************************************************/
 
-const uint32_t vectors[] __attribute__((section(".isr_vectors"))) =
+
+/*
+ * Tabela de vetores de interrupcao do STM32F411.
+ *
+ * Posicoes 0 a 15:
+ *   Ponteiro inicial da pilha e excecoes do Cortex-M4.
+ *
+ * Posicoes 16 a 100:
+ *   Interrupcoes externas dos perifericos.
+ *
+ * USART1:
+ *   IRQ 37.
+ *   Indice 16 + 37 = 53.
+ *   Offset 0x00D4.
+ */
+
+const uint32_t vectors[101]
+    __attribute__((section(".isr_vectors"))) =
 {
-  STACK_START,                            /* 0x0000 0000 */
-  (uint32_t)reset_handler,                /* 0x0000 0004 */
-  (uint32_t)nmi_handler,                  /* 0x0000 0008 */
-  (uint32_t)hardfault_handler,            /* 0x0000 000c */
-  (uint32_t)memmanage_handler,            /* 0x0000 0010 */
-  (uint32_t)busfault_handler,             /* 0x0000 0014 */
-  (uint32_t)usagefault_handler,           /* 0x0000 0018 */
-  0,                                      /* 0x0000 001c */
-  0,                                      /* 0x0000 0020 */
-  0,                                      /* 0x0000 0024 */
-  0,                                      /* 0x0000 0028 */
-  (uint32_t)svc_handler,                  /* 0x0000 002c */
-  (uint32_t)debugmon_handler,             /* 0x0000 0030 */
-  0,                                      /* 0x0000 0034 */
-  (uint32_t)pendsv_handler,               /* 0x0000 0038 */
-  (uint32_t)systick_handler,              /* 0x0000 003c */
+    /* Ponteiro inicial da pilha */
+
+    [0] = STACK_START,
+
+    /* Excecoes do nucleo Cortex-M4 */
+
+    [1]  = (uint32_t)reset_handler,
+    [2]  = (uint32_t)nmi_handler,
+    [3]  = (uint32_t)hardfault_handler,
+    [4]  = (uint32_t)memmanage_handler,
+    [5]  = (uint32_t)busfault_handler,
+    [6]  = (uint32_t)usagefault_handler,
+
+    /* Posicoes reservadas */
+
+    [7]  = 0,
+    [8]  = 0,
+    [9]  = 0,
+    [10] = 0,
+
+    /* Demais excecoes do nucleo */
+
+    [11] = (uint32_t)svc_handler,
+    [12] = (uint32_t)debugmon_handler,
+    [13] = 0,
+    [14] = (uint32_t)pendsv_handler,
+    [15] = (uint32_t)systick_handler,
+
+    /*
+     * Interrupcoes externas ainda nao utilizadas.
+     *
+     * Direcionadas ao tratador padrao.
+     */
+
+    [16 ... 52] = (uint32_t)default_handler,
+
+    /*
+     * USART1 - IRQ 37.
+     *
+     * Interrupcao utilizada para receber
+     * dados enviados pelo computador.
+     */
+
+    [53] = (uint32_t)usart1_handler,
+
+    /* Demais interrupcoes externas */
+
+    [54 ... 100] = (uint32_t)default_handler
 };
+
 
 /*****************************************************************************
  * Public Functions

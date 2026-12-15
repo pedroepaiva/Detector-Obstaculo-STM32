@@ -1,36 +1,48 @@
-/****************************************************************************
- * bsp/inc/board.h
+
+/*
+ * board.h
  *
- *   Authors: Daniel P. Carvalho <daniel.carvalho@ufu.br>
- *   Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
- *
- ****************************************************************************/
+ * Baseado no codigo de Daniel P. Carvalho (UFU).
+ * Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
+ * Adaptado para o projeto Detector de Obstaculos.
+ */
 
 #ifndef __BSP_INC_BOARD_H
 #define __BSP_INC_BOARD_H
 
-/****************************************************************************
- * Included Files
- ****************************************************************************/
-
 #include <stdint.h>
 
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
+/* Frequencia do clock interno HSI - 16 MHz */
 
-/* Frequencia do clock do sistema (SYSCLK/HCLK), em Hz. Depois do reset o
- * STM32F4 roda no oscilador interno HSI de 16 MHz, e nenhum codigo deste
- * projeto reconfigura o clock. E a UNICA fonte desse valor: tudo que depende
- * dele (SysTick, baud rate da USART) deve usar esta constante. Se o clock
- * mudar (cristal externo, PLL), muda-se aqui. */
+#define BOARD_SYSCLK_HZ 16000000UL
 
-#define BOARD_SYSCLK_HZ  16000000UL
+/* Identificadores logicos dos pinos da Black Pill */
 
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
+enum board_pin_e
+{
+    LED_ONBOARD = 0, /* PC13 - LED integrado */
 
- int pinMap(int pin, uint32_t *pinset);
+    LED_VERDE,       /* PA0  - LED verde */
+    LED_AMARELO,     /* PA1  - LED amarelo */
+    LED_VERMELHO,    /* PA2  - LED vermelho */
+
+    HC_TRIG,         /* PB0  - Trigger HC-SR04 */
+    HC_ECHO,         /* PB1  - Echo HC-SR04 */
+
+    MOTOR_CTRL,      /* PB5  - Motor vibratorio */
+    BUZZER_CTRL,     /* PB6  - Buzzer */
+
+    BTN_MONITOR,     /* PB7  - Botao monitoramento */
+    BTN_MODO,        /* PB8  - Botao modo de alerta */
+
+    UART_TX,         /* PA9  - USART1 TX */
+    UART_RX,         /* PA10 - USART1 RX */
+
+    BOARD_PIN_COUNT  /* Quantidade de pinos mapeados */
+};
+
+/* Funcao de mapeamento dos pinos */
+
+int pinMap(int pin, uint32_t *pinset);
 
 #endif /* __BSP_INC_BOARD_H */

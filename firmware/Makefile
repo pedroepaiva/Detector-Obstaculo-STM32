@@ -1,24 +1,39 @@
+
 #############################################################################
-# Makefile - firmware (STM32F411, Cortex-M4)
+# Makefile - Detector de Obstaculos (STM32F411, Cortex-M4)
 #
-# Este arquivo tambem e material de estudo: os comentarios explicam o
-# PORQUE de cada decisao, nao apenas o que cada linha faz.
+# Baseado na estrutura original disponibilizada pelo professor
+# Daniel P. Carvalho (UFU).
+#
+# Adaptado para o projeto Detector de Obstaculos com Alertas
+# Sonoros e Vibratorios.
 #
 # Uso:
-#   make                 compila e gera blinky.elf e blinky.bin
-#   make flash           compila (se preciso) e grava na placa pelo ST-Link
-#   make test            roda os testes no PC (gcc nativo), sem a placa
-#   make clean           apaga tudo que foi gerado
-#   make -n              mostra os comandos SEM executa-los (dry run)
-#   make CC=outro-gcc    sobrescreve uma variavel pela linha de comando
+#   make                 compila e gera o firmware
+#   make flash           grava o firmware pelo ST-Link
+#   make test            executa os testes unitarios no PC
+#   make size            exibe o consumo de memoria
+#   make symbols         exibe os simbolos do firmware
+#   make clean           remove os arquivos gerados
+#   make -n              mostra os comandos sem executa-los
+#   make -j4             permite ate quatro tarefas paralelas
+#   make CC=outro-gcc    sobrescreve o compilador
 #
-# Requisitos: toolchain arm-none-eabi-gcc no PATH e, para gravar, openocd.
+# Arquivos gerados:
+#   detector_obstaculos.elf
+#   detector_obstaculos.bin
+#   detector_obstaculos.map
+#
+# Requisitos:
+#   arm-none-eabi-gcc - Compilacao do firmware
+#   openocd           - Gravacao pelo ST-Link
+#   gcc               - Testes unitarios no PC
 #
 # Secoes:
 #   1. Toolchain
 #   2. Diretorios e flags
-#   3. Fontes e objetos (e a diferenca entre = e :=)
-#   4. Regras
+#   3. Fontes e objetos
+#   4. Regras de compilacao
 #   5. Dependencias automaticas de headers
 #   6. Limpeza
 #   7. Testes no PC
@@ -27,19 +42,23 @@
 #############################################################################
 # 1. Toolchain
 #
-# Programas em variaveis: trocar de compilador exige mudar uma linha so, e
-# quem usa o Makefile pode sobrescrever pela linha de comando.
-# Aqui usamos "=" porque sao apenas valores constantes (ver secao 3).
+# Os programas sao definidos em variaveis para facilitar
+# a manutencao e permitir sua substituicao pela linha de comando.
 #############################################################################
 
-PROGNAME = blinky
+PROGNAME = detector_obstaculos
 
-CC = arm-none-eabi-gcc
-LD = arm-none-eabi-gcc
-CP = arm-none-eabi-objcopy
-RM = rm -rf
+CC   = arm-none-eabi-gcc
+LD   = arm-none-eabi-gcc
+CP   = arm-none-eabi-objcopy
+SIZE = arm-none-eabi-size
+NM   = arm-none-eabi-nm
+RM   = rm -rf
 
-# Gravacao: openocd conversa com o ST-Link e com o STM32F4.
+# Gravacao do firmware pelo ST-Link.
+#
+# O OpenOCD realiza a comunicacao entre o computador,
+# o ST-Link e o microcontrolador STM32F411.
 
 OPENOCD  = openocd
 OCDFLAGS = -f interface/stlink.cfg -f target/stm32f4x.cfg
@@ -48,216 +67,296 @@ OCDFLAGS = -f interface/stlink.cfg -f target/stm32f4x.cfg
 # 2. Diretorios e flags
 #############################################################################
 
-# Objetos (.o) ficam em OBJDIR e arquivos de dependencia (.d) em DEPDIR,
-# espelhando a arvore de fontes. Assim a raiz do projeto fica limpa e
-# "make clean" so precisa apagar duas pastas.
+# Diretorios dos arquivos gerados durante a compilacao.
+#
+# OBJDIR - Arquivos objeto (.o).
+# DEPDIR - Arquivos de dependencia (.d).
+#
+# Os diretorios reproduzem a estrutura das pastas
+# de codigo-fonte do projeto.
 
 OBJDIR = build
 DEPDIR = deps
 
-# Onde o compilador procura os #include "...". Fica em uma lista e o -I de
-# cada pasta e gerado por addprefix. Para o projeto ganhar uma pasta de
-# headers, muda-se UMA linha aqui (e nada no CFLAGS). Usa ":=" porque e uma
-# lista fixa (ver secao 3).
+# Diretorios que contem os arquivos de cabecalho.
+#
+# A funcao addprefix acrescenta a opcao -I
+# antes de cada diretorio.
 
 INCDIRS := armv7m/inc bsp/inc hal/inc stm32/inc
 
 # Flags de compilacao:
-#   -g                 informacao de depuracao
-#   -mcpu=cortex-m4    gera codigo para o nucleo do STM32F411
-#   -mthumb            o Cortex-M so executa instrucoes Thumb
-#   -O0                sem otimizacao: o depurador mostra o codigo como foi
-#                      escrito. Um atraso por laco de contagem (for (...);)
-#                      seria REMOVIDO com otimizacao; um atraso baseado em
-#                      temporizador de hardware nao tem esse problema.
-#   -Wall              habilita os avisos mais comuns
-#   -ffreestanding     nao ha sistema operacional nem libc: o compilador nao
-#                      deve supor que memcpy/memset existem (com -O2 ele
-#                      trocaria os lacos do reset_handler por chamadas a
-#                      elas, e o link falharia)
-#   -I...              pastas de headers (INCDIRS)
+#
+#   -g                 Informacoes para depuracao.
+#
+#   -mcpu=cortex-m4    Gera codigo para o nucleo Cortex-M4
+#                      utilizado pelo STM32F411.
+#
+#   -mthumb            Utiliza o conjunto de instrucoes Thumb.
+#
+#   -O0                Desabilita as otimizacoes para facilitar
+#                      a depuracao e o acompanhamento do codigo.
+#
+#   -Wall              Habilita os avisos mais comuns.
+#
+#   -ffreestanding     Indica que o firmware nao depende de
+#                      um ambiente de execucao convencional.
+#
+#   -I                 Define os diretorios de cabecalhos.
 
 CFLAGS = -g -mcpu=cortex-m4 -mthumb -O0 -Wall -ffreestanding \
          $(addprefix -I,$(INCDIRS))
 
-# Flags que pedem ao GCC para gerar, junto com o .o, um arquivo .d com a
-# lista de headers que o .c incluiu (ver secao 5):
-#   -MMD   gera o .d ignorando headers de sistema (<stdint.h> etc.).
-#   -MP    cria um alvo vazio para cada header. Sem isso, apagar ou
-#          renomear um .h faz o make falhar com "No rule to make target"
-#          ate que se rode "make clean".
-#   -MF    nome do arquivo .d. "$*" e o "stem" da regra de padrao: para
-#          build/app/src/blinky.o o stem e app/src/blinky, e o .d fica em
-#          deps/app/src/blinky.d.
+# Flags de geracao automatica de dependencias.
+#
+#   -MMD   Gera as dependencias dos cabecalhos do projeto.
+#
+#   -MP    Cria alvos auxiliares para os cabecalhos.
+#
+#   -MF    Define o caminho do arquivo de dependencias.
+#
+# A variavel automatica $* representa o caminho
+# correspondente ao padrao da regra de compilacao.
 
 DEPFLAGS = -MMD -MP -MF $(DEPDIR)/$*.d
 
-# Flags de link:
-#   -nostdlib   nao linka libc nem startup padrao (temos o nosso startup.c)
-#   -T          script que define onde cada secao vai na FLASH e na SRAM
+# Linker script.
 #
-# O script e uma variavel separada porque tambem entra como dependencia do
-# .elf (secao 4): se ele mudar, o firmware precisa ser religado.
+# Define a distribuicao das secoes do programa
+# nas memorias FLASH e SRAM do STM32F411.
 
 LDSCRIPT = stm32f411-flash.ld
-LFLAGS   = -nostdlib -T$(LDSCRIPT)
+
+# Flags de linkedicao:
+#
+#   -mcpu=cortex-m4    Seleciona a arquitetura do processador.
+#
+#   -mthumb            Mantem a arquitetura Thumb.
+#
+#   -nostdlib          Nao utiliza as bibliotecas padrao
+#                      nem o startup fornecido pelo compilador.
+#
+#   -T                 Seleciona o linker script do projeto.
+#
+#   -Wl,-Map           Solicita a geracao de um mapa de memoria.
+#
+# O arquivo .map permite consultar os enderecos das
+# funcoes, variaveis e secoes do firmware.
+
+LFLAGS = -mcpu=cortex-m4 -mthumb -nostdlib \
+         -T$(LDSCRIPT) -Wl,-Map=$(PROGNAME).map
 
 #############################################################################
 # 3. Fontes e objetos
 #
-# "=" contra ":=":
+# Diferenca entre "=" e ":=":
 #
-#   =   expansao RECURSIVA (adiada). O lado direito NAO e avaliado na
-#       definicao: fica guardado como texto e e reavaliado A CADA USO.
+#   =   Expansao recursiva.
+#       O valor e avaliado quando a variavel e utilizada.
 #
-#   :=  expansao SIMPLES (imediata). O lado direito e avaliado UMA vez,
-#       na linha da definicao, e o resultado fica fixo.
-#
-# Regra pratica:
-#   - valores constantes (CC, CFLAGS...): "=" serve e e o uso comum;
-#   - resultado de funcao como $(wildcard) ou $(shell): use ":=". Com "="
-#     o wildcard varreria o disco de novo a cada referencia a $(SRCS).
+#   :=  Expansao imediata.
+#       O valor e avaliado no momento da definicao.
 #############################################################################
 
-# Pastas de fontes. Todo .c dessas pastas entra no build automaticamente:
-# adicionar um arquivo novo nelas nao exige editar o Makefile. Uma pasta
-# NOVA, porem, precisa ser acrescentada aqui (e a de headers, em INCDIRS).
-# O "." e a raiz do projeto (main.c e startup.c).
+# Diretorios que contem os arquivos-fonte.
+#
+# Todos os arquivos .c dessas pastas sao incluidos
+# automaticamente durante a compilacao.
+#
+# O diretorio "." corresponde a raiz do firmware,
+# onde estao main.c e startup.c.
+#
+# A pasta tests nao faz parte desta lista, pois seus
+# arquivos sao compilados separadamente para o PC.
 
 SRCDIRS := . app/src bsp/src hal/src stm32/src armv7m/src
-SRCS    := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.c))
 
-# Substituicao de padrao: troca a extensao e o prefixo de cada nome.
-#   app/src/blinky.c  ->  build/app/src/blinky.o
-#   app/src/blinky.c  ->  deps/app/src/blinky.d
+# Localiza automaticamente os arquivos .c.
+
+SRCS := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.c))
+
+# Converte os caminhos dos arquivos-fonte em
+# caminhos dos respectivos arquivos objeto.
+#
+# Exemplo:
+#   app/src/detector_obstaculos.c
+#   build/app/src/detector_obstaculos.o
 
 OBJS := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
+
+# Define os caminhos dos arquivos de dependencia.
+#
+# Exemplo:
+#   deps/app/src/detector_obstaculos.d
+
 DEPS := $(patsubst %.c,$(DEPDIR)/%.d,$(SRCS))
 
 #############################################################################
-# 4. Regras
+# 4. Regras de compilacao
 #
 # Formato de uma regra:
 #
 #   alvo: dependencias
-#   <TAB>receita
+#       comando
 #
-# A receita DEVE comecar com TAB (nao espacos). O make so executa a
-# receita se o alvo nao existir ou se alguma dependencia for mais nova.
+# As linhas que executam comandos devem comecar
+# com TAB, e nao com espacos.
 #############################################################################
 
-# Alvos que nao sao arquivos. Sem esta linha, se existisse um arquivo
-# chamado "clean" na pasta, "make clean" diria que ja esta atualizado.
+# Define os alvos que nao correspondem diretamente
+# a arquivos existentes no sistema.
 
-.PHONY: all clean flash test
+.PHONY: all clean flash test size symbols
 
-# A PRIMEIRA regra do arquivo e o alvo padrao (o que "make" sem argumentos
-# constroi). Por isso ela vem antes do "-include" da secao 5.
-
-all: $(PROGNAME).elf
-
-# Link. Variaveis automaticas usadas nas receitas:
-#   $@   o alvo da regra                        (blinky.elf)
-#   $<   a primeira dependencia                 (na regra de padrao: o .c)
-#   $^   todas as dependencias, sem repeticao
-#   $*   o "stem" casado pelo % do padrao
+# Alvo padrao.
 #
-# Aqui usamos $(OBJS) e nao $^ porque o linker script tambem e dependencia
-# (para religar quando ele mudar), mas nao deve ser passado ao gcc como se
-# fosse um arquivo de entrada: ele ja vai pela opcao -T.
+# Executado quando o usuario digita apenas "make".
 #
-# O .bin e gerado como efeito colateral do .elf (objcopy extrai so os bytes
-# que vao para a FLASH).
+# Gera o executavel ELF e a imagem binaria
+# do firmware.
 
-$(PROGNAME).elf: $(OBJS) $(LDSCRIPT)
+all: $(PROGNAME).elf $(PROGNAME).bin
+
+# Linkedicao do firmware.
+#
+# Reune todos os arquivos objeto em um executavel ELF,
+# utilizando o linker script do STM32F411.
+#
+# Tambem gera o arquivo de mapa de memoria (.map).
+#
+# Variaveis automaticas:
+#
+#   $@ - Nome do alvo.
+#   $< - Primeira dependencia.
+#   $^ - Todas as dependencias.
+#   $* - Caminho correspondente ao padrao.
+#
+# O Makefile e o linker script sao dependencias
+# para permitir uma nova linkedicao quando forem alterados.
+
+$(PROGNAME).elf: $(OBJS) $(LDSCRIPT) Makefile
 	$(LD) $(LFLAGS) $(OBJS) -o $@
-	$(CP) -O binary $@ $(PROGNAME).bin
 
-# Gravacao: depende do .elf, entao recompila antes se algum fonte mudou. O
-# comando de gravacao usa $< (a primeira dependencia, o .elf) e nao repete o
-# nome do arquivo. "program" grava, "verify" confere o que foi gravado,
-# "reset" reinicia a CPU e "exit" encerra o openocd.
+# Geracao do arquivo binario.
+#
+# Extrai do ELF os bytes que serao armazenados
+# na memoria FLASH do microcontrolador.
+#
+# Possui uma regra independente para permitir
+# a regeneracao do .bin caso ele seja removido.
+
+$(PROGNAME).bin: $(PROGNAME).elf
+	$(CP) -O binary $< $@
+
+# Gravacao do firmware pelo ST-Link.
+#
+#   program - Grava o firmware.
+#   verify  - Verifica os dados gravados.
+#   reset   - Reinicia o microcontrolador.
+#   exit    - Encerra o OpenOCD.
+#
+# O firmware e recompilado automaticamente
+# antes da gravacao, quando necessario.
 
 flash: $(PROGNAME).elf
 	$(OPENOCD) $(OCDFLAGS) -c "program $< verify reset exit"
 
-# Regra de padrao: ensina o make a construir QUALQUER build/x/y.o a partir
-# de x/y.c. O % casa com o caminho sem extensao.
+# Exibe o consumo de memoria do firmware.
 #
-# Os diretorios sao criados AQUI, na receita, e nao com $(shell mkdir ...)
-# no corpo do Makefile: o $(shell ...) fora de regra roda toda vez que o
-# Makefile e LIDO (ate em "make clean" e em "make -n"); na receita, o mkdir
-# so roda quando aquele arquivo realmente vai ser compilado.
-#
-# Repare que $(DEPS) NAO e dependencia desta regra. Ver secao 5.
+#   text - Codigo e dados somente para leitura.
+#   data - Variaveis inicializadas.
+#   bss  - Variaveis com inicializacao em zero.
 
-$(OBJDIR)/%.o: %.c
+size: $(PROGNAME).elf
+	$(SIZE) $<
+
+# Exibe os simbolos presentes no executavel ELF.
+#
+# A opcao -n organiza os simbolos por endereco.
+#
+# Permite consultar funcoes, variaveis e rotinas
+# de atendimento de interrupcoes.
+
+symbols: $(PROGNAME).elf
+	$(NM) -n $<
+
+# Regra generica de compilacao dos arquivos .c.
+#
+# Cada arquivo-fonte e compilado separadamente,
+# gerando seu respectivo arquivo objeto (.o).
+#
+# Os diretorios sao criados somente quando necessario.
+#
+# A dependencia do Makefile garante uma recompilacao
+# quando suas configuracoes forem modificadas.
+
+$(OBJDIR)/%.o: %.c Makefile
 	@mkdir -p $(dir $@) $(dir $(DEPDIR)/$*.d)
 	$(CC) -c $(CFLAGS) $(DEPFLAGS) $< -o $@
 
 #############################################################################
 # 5. Dependencias automaticas de headers
 #
-# Problema: a regra acima diz que main.o depende de main.c, mas main.c
-# inclui headers. Se um .h mudar, o main.o precisa ser recompilado, e o
-# make nao sabe disso sozinho.
+# Os arquivos .d armazenam as dependencias entre
+# os arquivos-fonte e seus respectivos cabecalhos.
 #
-# Solucao em tres passos:
-#   1. Ao compilar, o GCC (com -MMD -MF) escreve o .d, que e uma regra de
-#      Makefile sem receita. Exemplo, deps/main.d:
+# Dessa forma, uma alteracao em um arquivo .h provoca
+# a recompilacao dos arquivos .c que dependem dele.
 #
-#        build/./main.o: main.c hal/inc/arduino.h hal/inc/digital_io.h ...
-#
-#      (O "./" vem da raiz "." em SRCDIRS: o GCC escreve no .d o nome do
-#      objeto exatamente como recebeu em -o, e o make trata build/./main.o e
-#      build/main.o como o mesmo arquivo. Verificado com GNU Make 4.3.)
-#
-#   2. O "-include" abaixo carrega esses .d no Makefile, somando os
-#      headers as dependencias de cada .o.
-#   3. Na compilacao seguinte, se qualquer header mudar, o .o e refeito, e
-#      o .d e regerado com a lista atualizada.
-#
-# Detalhes importantes:
-#   - O "-" antes de include ignora arquivos inexistentes (na primeira
-#     compilacao nenhum .d existe ainda).
-#   - Fica DEPOIS da regra "all", senao a primeira regra dentro dos .d
-#     viraria o alvo padrao.
-#   - Os .d NAO sao dependencia de nada: so acrescentam dependencias aos .o.
-#     Se fossem dependencia da regra do .o, cada .o dependeria de TODOS os
-#     .d, e o make recompilaria tudo, sempre.
+# O caractere "-" antes de include permite ignorar
+# arquivos .d ainda inexistentes, como ocorre
+# durante a primeira compilacao.
 #############################################################################
 
 -include $(DEPS)
 
 #############################################################################
 # 6. Limpeza
+#
+# Remove os arquivos gerados durante a compilacao
+# e os executaveis dos testes unitarios.
+#
+# Nao remove os arquivos-fonte do projeto.
 #############################################################################
 
 clean:
-	$(RM) $(OBJDIR) $(DEPDIR) $(PROGNAME).elf $(PROGNAME).bin
+	$(RM) $(OBJDIR) $(DEPDIR) \
+	      $(PROGNAME).elf \
+	      $(PROGNAME).bin \
+	      $(PROGNAME).map
 
 #############################################################################
 # 7. Testes no PC
 #
-# Parte da logica do firmware nao depende do hardware (macros de acesso a
-# registradores, contagem de tempo...). Essa parte pode ser compilada com o
-# gcc do PC e testada rapidamente, sem placa e sem gravar nada. O
-# "registrador" vira uma variavel comum e o "relogio" uma funcao falsa.
+# Permite testar partes do firmware sem a necessidade
+# do microcontrolador ou dos componentes fisicos.
 #
-# Cada teste e um programa com assert()/printf que o PC compila junto com o
-# codigo testado e executa. Se algum teste falha, o make para com erro.
+# Os testes sao compilados utilizando o GCC nativo
+# do computador, e nao o compilador ARM.
 #
-# Para acrescentar um teste, copie as duas linhas de um deles e troque os
-# nomes (o teste e os .c que ele exercita). A lista e escrita a mao de
-# proposito: cada teste precisa de um conjunto diferente de fontes.
+# Os testes utilizam assert() para verificar
+# o comportamento esperado das funcoes.
 #
-# Aqui o gcc e o do PC (TESTCC), nao o arm-none-eabi-gcc; os testes nao usam
-# -ffreestanding nem -nostdlib porque rodam sobre o sistema operacional.
+# Caso algum teste falhe, o make interrompe a execucao
+# e apresenta o erro.
 #############################################################################
 
 TESTCC    = gcc
 TESTFLAGS = -Wall -Wextra -g $(addprefix -I,$(INCDIRS))
 TESTDIR   = $(OBJDIR)/test
+
+# Testes unitarios:
+#
+#   test_regops  - Operacoes sobre registradores.
+#   test_delay   - Funcoes relacionadas a temporizacao.
+#   test_alerts  - Estados e modos de alerta.
+#   test_buttons - Leitura e debounce dos botoes.
+#   test_hc_sr04 - Medicao de distancia e timeouts.
+#   test_usart   - Comunicacao serial e buffer circular.
+#
+# O cabecalho simulado em tests/mocks e utilizado
+# exclusivamente pelo teste da USART1. Sua pasta deve
+# preceder os diretorios de cabecalhos originais.
 
 test:
 	@mkdir -p $(TESTDIR)
@@ -265,3 +364,12 @@ test:
 	$(TESTDIR)/test_regops
 	$(TESTCC) $(TESTFLAGS) tests/test_delay.c hal/src/delay.c -o $(TESTDIR)/test_delay
 	$(TESTDIR)/test_delay
+	$(TESTCC) $(TESTFLAGS) tests/test_alerts.c hal/src/alerts.c -o $(TESTDIR)/test_alerts
+	$(TESTDIR)/test_alerts
+	$(TESTCC) $(TESTFLAGS) tests/test_buttons.c hal/src/buttons.c -o $(TESTDIR)/test_buttons
+	$(TESTDIR)/test_buttons
+	$(TESTCC) $(TESTFLAGS) tests/test_hc_sr04.c hal/src/hc_sr04.c -o $(TESTDIR)/test_hc_sr04
+	$(TESTDIR)/test_hc_sr04
+	$(TESTCC) -Itests/mocks $(TESTFLAGS) tests/test_usart.c stm32/src/stm32_usart.c -o $(TESTDIR)/test_usart
+	$(TESTDIR)/test_usart
+	@echo "Todos os seis modulos de testes foram aprovados."

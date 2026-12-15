@@ -1,52 +1,87 @@
-/****************************************************************************
+
+/*
  * stm32f411_rcc.h
  *
- *   Authors: Daniel P. Carvalho <daniel.carvalho@ufu.br>
- *   Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
- *
- ****************************************************************************/
+ * Baseado no codigo de Daniel P. Carvalho (UFU).
+ * Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
+ * Adaptado para o projeto Detector de Obstaculos.
+ */
 
 #ifndef __STM32F411_RCC_H
 #define __STM32F411_RCC_H
 
-/****************************************************************************
- * Included Files
- ****************************************************************************/
-
 #include "stm32f411_memmap.h"
 
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
+/*
+ * Deslocamentos dos registradores RCC em relacao
+ * ao endereco base do periferico.
+ */
 
-/* Register Offsets *********************************************************/
+#define STM32_RCC_CR_OFFSET       0x0000U
+#define STM32_RCC_AHB1ENR_OFFSET  0x0030U
+#define STM32_RCC_APB1ENR_OFFSET  0x0040U
+#define STM32_RCC_APB2ENR_OFFSET  0x0044U
 
-#define STM32_RCC_CR_OFFSET       0x0000
-#define STM32_RCC_AHB1ENR_OFFSET  0x0030
+/*
+ * Enderecos dos registradores RCC.
+ *
+ * Endereco do registrador = endereco base + offset.
+ */
 
-/* Register Addresses *******************************************************/
+#define STM32_RCC_CR       (STM32_RCC_BASE + STM32_RCC_CR_OFFSET)
+#define STM32_RCC_AHB1ENR  (STM32_RCC_BASE + STM32_RCC_AHB1ENR_OFFSET)
+#define STM32_RCC_APB1ENR  (STM32_RCC_BASE + STM32_RCC_APB1ENR_OFFSET)
+#define STM32_RCC_APB2ENR  (STM32_RCC_BASE + STM32_RCC_APB2ENR_OFFSET)
 
-#define STM32_RCC_CR             (STM32_RCC_BASE+STM32_RCC_CR_OFFSET)
-#define STM32_RCC_AHB1ENR        (STM32_RCC_BASE+STM32_RCC_AHB1ENR_OFFSET)
+/*
+ * RCC_CR - Clock Control Register.
+ *
+ * Responsavel pelo controle dos osciladores do STM32.
+ * O projeto utiliza o oscilador interno HSI de 16 MHz.
+ */
 
-/* RCC clock control register */
-
-#define RCC_CR_HSION           (1 << 0)
-#define RCC_CR_HSIRDY          (1 << 1)
+#define RCC_CR_HSION           (1U << 0) /* Habilita o HSI */
+#define RCC_CR_HSIRDY          (1U << 1) /* Indica HSI pronto */
 
 #define RCC_CR_HSITRIM_SHIFT   3
-#define RCC_CR_HSITRIM         (0x1f << RCC_CR_HSITRIM_SHIFT)
+#define RCC_CR_HSITRIM         (0x1FU << RCC_CR_HSITRIM_SHIFT)
 
 #define RCC_CR_HSICAL_SHIFT    8
-#define RCC_CR_HSICAL          (0xff << RCC_CR_HSICAL_SHIFT)
+#define RCC_CR_HSICAL          (0xFFU << RCC_CR_HSICAL_SHIFT)
 
-/* AHB1 Peripheral Clock enable register */
+/*
+ * RCC_AHB1ENR - AHB1 Peripheral Clock Enable Register.
+ *
+ * Habilita os clocks dos perifericos do barramento AHB1.
+ * Utilizado no projeto para configurar os GPIOs.
+ */
 
-#define RCC_AHB1ENR_GPIOAEN    (1 << 0)  /* Bit 0:  IO port A clock enable */
-#define RCC_AHB1ENR_GPIOBEN    (1 << 1)  /* Bit 1:  IO port B clock enable */
-#define RCC_AHB1ENR_GPIOCEN    (1 << 2)  /* Bit 2:  IO port C clock enable */
-#define RCC_AHB1ENR_GPIODEN    (1 << 3)  /* Bit 3:  IO port D clock enable */
-#define RCC_AHB1ENR_GPIOEEN    (1 << 4)  /* Bit 4:  IO port E clock enable */
-#define RCC_AHB1ENR_GPIOHEN    (1 << 7)  /* Bit 7:  IO port H clock enable */
+#define RCC_AHB1ENR_GPIOAEN    (1U << 0) /* Clock GPIOA */
+#define RCC_AHB1ENR_GPIOBEN    (1U << 1) /* Clock GPIOB */
+#define RCC_AHB1ENR_GPIOCEN    (1U << 2) /* Clock GPIOC */
+#define RCC_AHB1ENR_GPIODEN    (1U << 3) /* Clock GPIOD */
+#define RCC_AHB1ENR_GPIOEEN    (1U << 4) /* Clock GPIOE */
+#define RCC_AHB1ENR_GPIOHEN    (1U << 7) /* Clock GPIOH */
+
+/*
+ * RCC_APB1ENR - APB1 Peripheral Clock Enable Register.
+ *
+ * Habilita o clock do temporizador TIM2.
+ * Utilizado para medir o tempo do pulso ECHO do HC-SR04.
+ */
+
+#define RCC_APB1ENR_TIM2EN     (1U << 0) /* Clock TIM2 */
+
+/*
+ * RCC_APB2ENR - APB2 Peripheral Clock Enable Register.
+ *
+ * Habilita o clock do USART1.
+ * Utilizado para comunicacao serial com o computador.
+ *
+ * PA9  - USART1 TX.
+ * PA10 - USART1 RX.
+ */
+
+#define RCC_APB2ENR_USART1EN   (1U << 4) /* Clock USART1 */
 
 #endif /* __STM32F411_RCC_H */

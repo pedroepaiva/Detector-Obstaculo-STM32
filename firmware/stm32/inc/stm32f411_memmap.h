@@ -1,33 +1,62 @@
-/****************************************************************************
+
+/*
  * stm32f411_memmap.h
  *
- *   Authors: Daniel P. Carvalho <daniel.carvalho@ufu.br>
- *   Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
+ * Baseado no codigo de Daniel P. Carvalho (UFU).
+ * Copyright (C) 2021 Daniel P. Carvalho. All rights reserved.
+ * Adaptado para o projeto Detector de Obstaculos.
  *
- ****************************************************************************/
+ * Mapeamento dos enderecos base dos perifericos
+ * do microcontrolador STM32F411.
+ */
 
 #ifndef __STM32F411_MEMMAP_H
 #define __STM32F411_MEMMAP_H
 
-/****************************************************************************
- * Included Files
- ****************************************************************************/
+/*
+ * Barramento APB1
+ *
+ * Enderecos base dos temporizadores.
+ */
 
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
+#define STM32_TIM2_BASE      0x40000000UL
+#define STM32_TIM3_BASE      0x40000400UL
+#define STM32_TIM4_BASE      0x40000800UL
+#define STM32_TIM5_BASE      0x40000C00UL
 
-/* APB1 Base Addresses ******************************************************/
+/*
+ * Barramento APB2
+ *
+ * Endereco base do USART1.
+ * Utilizado na comunicacao serial com o computador.
+ *
+ * PA9  - USART1 TX.
+ * PA10 - USART1 RX.
+ */
 
-#define STM32_TIM2_BASE      0x40000000
-#define STM32_TIM3_BASE      0x40000400
-#define STM32_TIM4_BASE      0x40000800
-#define STM32_TIM5_BASE      0x40000c00
+#define STM32_USART1_BASE    0x40011000UL
 
-/* AHB1 Base Addresses ******************************************************/
+/*
+ * Barramento AHB1
+ *
+ * Enderecos base das portas GPIO do STM32F411.
+ * Este microcontrolador nao possui GPIOF nem GPIOG.
+ */
 
-#define STM32_GPIOC_BASE     0x40020800
+#define STM32_GPIOA_BASE     0x40020000UL
+#define STM32_GPIOB_BASE     0x40020400UL
+#define STM32_GPIOC_BASE     0x40020800UL
+#define STM32_GPIOD_BASE     0x40020C00UL
+#define STM32_GPIOE_BASE     0x40021000UL
+#define STM32_GPIOH_BASE     0x40021C00UL
 
-#define STM32_RCC_BASE       0x40023800
+/*
+ * Endereco base do RCC (Reset and Clock Control).
+ *
+ * Responsavel pelo controle dos clocks
+ * dos perifericos do microcontrolador.
+ */
+
+#define STM32_RCC_BASE       0x40023800UL
 
 #endif /* __STM32F411_MEMMAP_H */

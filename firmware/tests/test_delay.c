@@ -20,7 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "arduino.h"
+#include "hal.h"
 
 /****************************************************************************
  * Relogio falso
@@ -29,7 +29,7 @@
 static uint32_t g_fake_ticks;   /* "tempo" atual, em ticks */
 static uint32_t g_polls;        /* quantas vezes o relogio foi consultado */
 
-uint32_t armv7m_systick_gettick(void)
+uint32_t systick_millis(void)
 {
   /* Protecao contra um delay() que nunca termina */
 

@@ -1,82 +1,103 @@
-# Prerequisites
-*.d
 
-# Object files
-*.o
-*.ko
-*.obj
+#############################################################################
+# Gitignore - Detector de Obstaculos STM32
+#############################################################################
+
+# ===========================================================================
+# 1. Hardware - Altium Designer
+# ===========================================================================
+
+# Historicos e backups automaticos
+History/
+__History/
+__Previews/
+Preview/
+*.PrjPcbStructure
+*.SchDocPreview
+*.PcbDocPreview
+*.SchDoc.Zip
+*.PcbDoc.Zip
+*.PrjPcb.Zip
+*.SchLib.Zip
+*.PcbLib.Zip
+
+# Arquivos temporarios do Altium
+*.SchDoc.htm
+*.PcbDoc.htm
+*.PrjPcb.htm
+*.LOG
+*.log
+*.lck
+*.lock
+*.DsnWrk
+*.PrjPcb~
+
+
+# ===========================================================================
+# 2. Firmware - STM32
+# ===========================================================================
+
+# Diretorios gerados durante a compilacao
+build/
+deps/
+
+# Arquivos gerados pelo compilador e linker
 *.elf
-
-# Linker output
-*.ilk
+*.bin
 *.map
-*.exp
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
-
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
+*.o
+*.d
 *.hex
-
-# Debug files
-*.dSYM/
+*.lst
 *.su
-*.idb
-*.pdb
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
+# Backups dos exercicios
+Makefile.orig
+*.orig
 
-# debug information files
-*.dwo
+# Material didatico do instrutor
+/firmware/instrutor/
+/firmware/exercicios/
+
+# Arquivos de falha dos testes unitarios
+core
+core.*
 
 
-# Arquivos temporários e gerados pelo Altium
-**/History/
-**/Project Outputs*/
-**/__Previews/
-**/*.PrjPcbStructure
-**/*.SchDocPreview
-**/*.PcbDocPreview
-**/*.PrjPcbVariants
-**/*.log
+# ===========================================================================
+# 3. Arquivos temporarios e backups
+# ===========================================================================
+
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
 
 
-# Backups automaticos do Altium
-**/*.SchDoc.Zip
-**/*.PcbLib.Zip
-**/*.SchLib.Zip
-**/*.LibPkg.Zip
-**/*.PrjPcb.Zip
+# ===========================================================================
+# 4. Arquivos do sistema operacional
+# ===========================================================================
 
-# Previas e arquivos auxiliares
-**/*.SchDocPreview
-**/*.PcbDocPreview
-**/*.PrjPcbStructure
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
 
-# Pacotes ZIP de bibliotecas externas
-**/Bibliotecas_Externas/*.zip
+
+# ===========================================================================
+# 5. Configuracoes locais de desenvolvimento
+# ===========================================================================
+
+.idea/
+*.code-workspace
+
+
+# ===========================================================================
+# 6. Arquivos sensiveis
+# ===========================================================================
+
+.env
+.env.local
+*.pem
+*.key

@@ -1,87 +1,102 @@
-/****************************************************************************
- * hal/src/digital_io.c
- *
- *   Authors: Daniel Pereira de Carvalho <daniel.carvalho@ufu.br>
- *
- ****************************************************************************/
 
-/****************************************************************************
- * Included Files
- ****************************************************************************/
+/*
+ * digital_io.c
+ *
+ * Baseado no codigo de Daniel Pereira de Carvalho (UFU).
+ * Adaptado para o projeto Detector de Obstaculos.
+ */
 
 #include "board.h"
 #include "stm32_gpio.h"
-
 #include "digital_io.h"
 
-/****************************************************************************
- * Private Function Prototypes
- ****************************************************************************/
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: digitalRead   
- ****************************************************************************/
+/*
+ * Realiza a leitura do estado logico de um pino digital.
+ *
+ * Utilizada para ler os botoes e o sinal ECHO do HC-SR04.
+ */
 
 int digitalRead(int pin)
 {
-  uint32_t pinset;
-  bool value;
+    uint32_t pinset;
+    bool value;
 
-  if (pinMap(pin, &pinset) != 0)
+    /* Identifica o pino fisico correspondente ao pino logico */
+    if (pinMap(pin, &pinset) != 0)
     {
-      return LOW;
+        return LOW;
     }
 
-  value = stm32_gpio_read(pinset);
-  return value == true ? HIGH : LOW;
+    /* Realiza a leitura do pino atraves do driver GPIO */
+    value = stm32_gpio_read(pinset);
+
+    /* Retorna o nivel logico identificado */
+    return value ? HIGH : LOW;
 }
 
-/****************************************************************************
- * Name: digitalWrite   
- ****************************************************************************/
+/*
+ * Define o nivel logico de um pino digital.
+ *
+ * Utilizada para controlar os LEDs, o buzzer, o motor
+ * vibratorio e o sinal TRIG do HC-SR04.
+ */
 
 void digitalWrite(int pin, int value)
 {
-  uint32_t pinset;
+    uint32_t pinset;
 
-  if (pinMap(pin, &pinset) != 0)
+    /* Identifica o pino fisico e verifica se ele e valido */
+    if (pinMap(pin, &pinset) != 0)
     {
-      return;
-    }
-  
-  stm32_gpio_write(pinset, (bool)value);  
-}
-
-/****************************************************************************
- * Name: pinMode   
- ****************************************************************************/
-
-void pinMode(int pin, int mode)
-{
-  uint32_t configset = 0;
-
-  if (pinMap(pin, &configset) != 0)
-    {
-      return;
-    }
-  
-  switch (mode)
-    {
-      case INPUT_PULLUP:
-        configset |= GPIO_PULLUP;
-      case INPUT:
-        configset |= GPIO_INPUT;
-        break;
-      case OUTPUT:
-        configset |= (GPIO_OUTPUT | GPIO_PUSHPULL) ;
-        break;
-      default:
         return;
     }
 
-  stm32_gpio_config(configset);
+    /* Converte o valor para booleano e aciona o GPIO */
+    stm32_gpio_write(pinset, (bool)value);
+}
+
+/*
+ * Configura o modo de funcionamento de um pino digital.
+ *
+ * Modos disponiveis:
+ * INPUT        - Entrada digital.
+ * OUTPUT       - Saida digital push-pull.
+ * INPUT_PULLUP - Entrada com resistor pull-up interno.
+ */
+
+void pinMode(int pin, int mode)
+{
+    uint32_t configset = 0;
+
+    /* Identifica o pino fisico que sera configurado */
+    if (pinMap(pin, &configset) != 0)
+    {
+        return;
+    }
+
+    /* Seleciona o modo de funcionamento do pino */
+    switch (mode)
+    {
+        case INPUT:
+            /* Configura o GPIO como entrada digital */
+            configset |= GPIO_INPUT;
+            break;
+
+        case OUTPUT:
+            /* Configura o GPIO como saida push-pull */
+            configset |= (GPIO_OUTPUT | GPIO_PUSHPULL);
+            break;
+
+        case INPUT_PULLUP:
+            /* Configura a entrada com resistor pull-up interno */
+            configset |= (GPIO_INPUT | GPIO_PULLUP);
+            break;
+
+        default:
+            /* Encerra a funcao caso o modo seja invalido */
+            return;
+    }
+
+    /* Aplica a configuracao aos registradores do STM32 */
+    stm32_gpio_config(configset);
 }
