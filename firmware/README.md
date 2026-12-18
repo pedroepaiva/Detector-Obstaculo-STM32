@@ -1,398 +1,110 @@
+# Firmware — Detector de Obstáculos STM32
 
-# Firmware — Detector de Obstáculos STM32F411
+Firmware em C para a Black Pill STM32F411CEU6, desenvolvido no trabalho individual de Sistemas Embarcados I — FEELT/UFU, por Pedro Emílio de Paula Paiva, a partir da arquitetura didática disponibilizada pelo professor Daniel Pereira de Carvalho.
 
-**Autor:** Pedro Emílio de Paula Paiva  
-**Disciplina:** Sistemas Embarcados I — UFU  
-**Microcontrolador:** STM32F411CEU6 — Black Pill  
-**Linguagem:** C  
-**Revisão:** REV1
-
-## 1. Objetivo
-
-Implementar o firmware de um sistema embarcado de detecção de obstáculos, integrando a medição ultrassônica, alertas luminosos, sonoros e vibrotáteis, botões de controle e comunicação UART bidirecional.
-
-O firmware utiliza acesso direto aos registradores do STM32, sem utilização de STM32Cube HAL ou CubeMX para configuração dos periféricos.
-
-A implementação foi desenvolvida a partir da estrutura didática disponibilizada pelo professor Daniel P. Carvalho (UFU), preservando as atribuições originais do código-fonte.
-
-## 2. Estrutura do firmware
+## Arquitetura
 
 ```text
 firmware/
-├── app/
-│   └── src/
-│       └── detector_obstaculos.c
-├── armv7m/
-│   ├── inc/
-│   └── src/
-├── bsp/
-│   ├── inc/
-│   └── src/
-├── hal/
-│   ├── inc/
-│   └── src/
-├── stm32/
-│   ├── inc/
-│   └── src/
-├── tests/
-├── main.c
-├── startup.c
-├── stm32f411-flash.ld
-├── Makefile
-├── .gitignore
-└── README.md
+├── app/                 Lógica de aplicação (setup/loop)
+├── armv7m/              NVIC, SysTick e operações de registradores
+├── bsp/                 Mapa de pinos e parâmetros da Black Pill
+├── hal/                 Abstrações próprias e drivers de componentes
+├── stm32/               Drivers GPIO, RCC, TIM2 e USART1
+├── tests/               Testes unitários e mocks
+├── exercicios/          Material de laboratório da disciplina
+├── main.c               Inicialização e laço principal
+├── startup.c            Vetores de interrupção e reset
+├── stm32f411-flash.ld   Organização de memória
+└── Makefile             Build, gravação e testes
 ```
 
-### Responsabilidades das camadas
+O firmware configura diretamente registradores do STM32, sem STM32CubeMX ou HAL da ST. O clock nominal utilizado é o HSI de 16 MHz. O SysTick conta milissegundos, o TIM2 opera a 1 MHz para medir o ECHO e a USART1 recebe comandos por interrupção com buffer circular. A aplicação integra sensor, botões com debounce, alertas luminosos, sonoros e vibratórios e interface serial.
 
-| Camada | Responsabilidade |
-|---|---|
-| app | Lógica principal da aplicação |
-| armv7m | SysTick, NVIC e operações com registradores |
-| bsp | Mapeamento dos pinos e configuração da placa |
-| hal | Interfaces próprias para GPIO, temporização, botões, sensor e alertas |
-| stm32 | Drivers dos periféricos |
-| tests | Testes unitários em computador |
+## Compilação
 
-A camada hal/ é uma abstração desenvolvida na estrutura do projeto e não corresponde à biblioteca STM32Cube HAL.
-
-## 3. Principais módulos
-
-| Arquivo | Função |
-|---|---|
-| main.c | Inicialização e execução da aplicação |
-| startup.c | Tabela de vetores e inicialização do MCU |
-| stm32_gpio.c | Configuração, leitura e escrita dos GPIOs |
-| stm32_rcc.c | Habilitação dos clocks |
-| stm32_tim.c | Configuração do temporizador TIM2 |
-| stm32_usart.c | Comunicação USART1 |
-| armv7m_systick.c | Temporização do núcleo |
-| armv7m_nvic.c | Gerenciamento de interrupções |
-| digital_io.c | Interface de acesso aos GPIOs |
-| delay.c | Funções de temporização |
-| buttons.c | Leitura e debounce dos botões |
-| hc_sr04.c | Medição ultrassônica |
-| alerts.c | Classificação e controle dos alertas |
-| detector_obstaculos.c | Integração da aplicação |
-
-## 4. Mapeamento dos pinos
-
-| Pino | Identificador | Função |
-|---|---|---|
-| PC13 | LED_ONBOARD | LED integrado |
-| PA0 | LED_VERDE | Indicação de distância segura |
-| PA1 | LED_AMARELO | Indicação de atenção |
-| PA2 | LED_VERMELHO | Indicação de perigo |
-| PB0 | HC_TRIG | Disparo do sensor |
-| PB1 | HC_ECHO | Recepção do pulso ultrassônico |
-| PB5 | MOTOR_CTRL | Acionamento do motor |
-| PB6 | BUZZER_CTRL | Acionamento do buzzer |
-| PB7 | BTN_MONITOR | Controle do monitoramento |
-| PB8 | BTN_MODO | Seleção do modo de alerta |
-| PA9 | UART_TX | Transmissão USART1 |
-| PA10 | UART_RX | Recepção USART1 |
-
-O mapeamento é definido no arquivo bsp/inc/board.h e implementado na camada BSP.
-
-## 5. Configuração dos periféricos
-
-| Periférico | Configuração |
-|---|---|
-| Clock de referência | HSI de 16 MHz |
-| GPIO | Entradas e saídas digitais |
-| SysTick | Referência temporal de 1 ms |
-| TIM2 | Contador de 1 MHz |
-| USART1 | 115200 bit/s, 8N1 |
-| NVIC | Interrupção de recepção da USART1 |
-| Botões | Pull-up interno e debounce de 50 ms |
-
-## 6. Funcionamento da aplicação
-
-O sistema inicia com o monitoramento desativado e modo BOTH.
-
-O fluxo principal realiza:
-
-1. Processamento dos comandos UART.
-2. Leitura dos botões.
-3. Atualização dos alertas.
-4. Medição periódica da distância.
-5. Classificação da distância.
-6. Atualização dos dispositivos de sinalização.
-7. Transmissão periódica do estado do sistema.
-
-### Estados de funcionamento
-
-| Estado | Condição |
-|---|---|
-| OFF | Monitoramento desativado |
-| SAFE | Distância acima de 50 cm |
-| WARNING | Distância acima de 20 até 50 cm |
-| DANGER | Distância válida de até 20 cm |
-| FAULT | Medição inválida ou ausência de resposta |
-
-### Temporização
-
-| Parâmetro | Valor |
-|---|---|
-| Intervalo nominal de medição | 100 ms |
-| Intervalo nominal de telemetria UART | 500 ms |
-| Debounce | 50 ms |
-| Pulso TRIG | 12 µs |
-| Timeout por espera do ECHO | 30 ms |
-| Faixa válida de distância | 20 a 4000 mm |
-
-## 7. Comunicação UART
-
-A USART1 utiliza:
-
-- PA9 como TX.
-- PA10 como RX.
-- Função alternativa AF7.
-- Baud rate de 115200 bit/s.
-- 8 bits de dados.
-- Sem paridade.
-- 1 stop bit.
-- Transmissão por polling.
-- Recepção por interrupção com buffer circular.
-
-### Conexão com o CP2102
-
-| STM32 | CP2102 |
-|---|---|
-| PA9 — TX | RX |
-| PA10 — RX | TX |
-| GND | GND |
-
-Utilizar níveis lógicos compatíveis com 3,3 V.
-
-### Comandos disponíveis
-
-| Comando | Função |
-|---|---|
-| ON | Ativar monitoramento |
-| OFF | Desativar monitoramento |
-| SOUND | Selecionar alerta sonoro |
-| VIBRATION | Selecionar alerta vibratório |
-| BOTH | Selecionar ambos os alertas |
-| STATUS | Consultar o estado do sistema |
-| HELP | Listar os comandos disponíveis |
-
-Os comandos são finalizados por CR ou LF.
-
-Exemplo teórico de resposta:
-
-```text
-MONITOR: ON | DIST: 65.0 cm | STATUS: SAFE | MODE: BOTH
-```
-
-Este exemplo representa o formato implementado, não uma captura realizada no hardware.
-
-## 8. Preparação do ambiente
-
-Utilizar WSL/Ubuntu ou ambiente Linux equivalente.
-
-### Instalação das ferramentas
+Em Ubuntu ou WSL:
 
 ```bash
 sudo apt update
-sudo apt install build-essential gcc-arm-none-eabi binutils-arm-none-eabi openocd gdb-multiarch
+sudo apt install make gcc gcc-arm-none-eabi binutils-arm-none-eabi openocd gdb-multiarch usbutils
 ```
 
-Verificar as ferramentas:
+Dentro desta pasta:
 
 ```bash
-arm-none-eabi-gcc --version
-gcc --version
-make --version
-openocd --version
-gdb-multiarch --version
-```
-
-O arm-none-eabi-gdb também pode ser utilizado quando disponível na toolchain ARM.
-
-## 9. Compilação
-
-Acessar a pasta firmware a partir da raiz do repositório:
-
-```bash
-cd firmware
-```
-
-Compilar:
-
-```bash
-make
-```
-
-Arquivos gerados:
-
-- detector_obstaculos.elf
-- detector_obstaculos.bin
-- detector_obstaculos.map
-
-Para consultar o consumo de memória:
-
-```bash
+make -B
 make size
-```
-
-Para consultar os símbolos:
-
-```bash
 make symbols
+make test
 ```
 
-Para limpar a compilação:
+| Comando | Finalidade |
+| --- | --- |
+| `make` | Compilar e gerar ELF e BIN |
+| `make flash` | Gravar, verificar e reiniciar via ST-Link |
+| `make size` | Exibir o tamanho das seções do firmware |
+| `make symbols` | Listar funções e variáveis com seus endereços |
+| `make test` | Executar os seis módulos de testes no computador |
+| `make clean` | Remover artefatos gerados |
 
-```bash
-make clean
-```
+O build gera `detector_obstaculos.elf` (símbolos para depuração), `detector_obstaculos.bin` (imagem binária) e `detector_obstaculos.map` (mapa de memória).
 
-Para recompilar:
+## Gravação e depuração
 
-```bash
-make clean
-make
-```
-
-## 10. Gravação do microcontrolador
-
-A gravação utiliza um ST-Link conectado à interface SWD da Black Pill.
-
-| Sinal | Conexão STM32 |
-|---|---|
-| SWDIO | PA13 |
-| SWCLK | PA14 |
-| GND | GND |
-| VTref, quando disponível | Referência de 3,3 V |
-
-Confirmar a pinagem do modelo de ST-Link utilizado e a alimentação da placa antes de conectar. Evitar fontes de alimentação simultâneas sem verificar o circuito.
-
-No WSL, o ST-Link deve estar disponibilizado ao ambiente Linux.
-
-Para gravar:
+Conectar o ST-Link ao conector SWD da Black Pill (SWDIO/DIO, SWCLK/SCK e GND), mantendo uma única fonte de alimentação adequada. No WSL 2, disponibilizar previamente o ST-Link pelo USBIPD-WIN e confirmar `lsusb`.
 
 ```bash
 make flash
 ```
 
-O Makefile utiliza:
-
-- interface/stlink.cfg
-- target/stm32f4x.cfg
-
-O procedimento realiza a programação, verificação e reinicialização do microcontrolador.
-
-**Situação na entrega:** a gravação bem-sucedida no STM32 não foi confirmada.
-
-## 11. Depuração com GDB
-
-Procedimento previsto para depuração após estabelecer a comunicação SWD.
-
-No primeiro terminal:
+Alternativamente, com frequência SWD reduzida:
 
 ```bash
-openocd -f interface/stlink.cfg -f target/stm32f4x.cfg
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "adapter speed 100" -c "program detector_obstaculos.elf verify reset exit"
 ```
 
-No segundo terminal, dentro da pasta firmware:
+Para depuração, iniciar o OpenOCD em um terminal:
+
+```bash
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "adapter speed 100"
+```
+
+Em outro terminal:
 
 ```bash
 gdb-multiarch detector_obstaculos.elf
 ```
 
-No console do GDB:
+Comandos GDB previstos para demonstração:
 
 ```gdb
-target extended-remote localhost:3333
+target remote localhost:3333
 monitor reset halt
-break process_distance
+break loop
 continue
-```
-
-Para consultar uma variável:
-
-```gdb
+print g_millis
+print monitor_ativo
 print distancia_mm
+x/wx 0x40020000
+x/wx 0x40011008
 ```
 
-Para consultar registradores do processador:
+Os endereços correspondem a GPIOA_MODER e USART1_BRR. A execução e evidência da sessão no alvo devem ser registradas separadamente.
 
-```gdb
-info registers
-```
+## Interface serial
 
-Para encerrar:
+USART1: PA9 (TX), PA10 (RX), AF7, 115200 bit/s, 8N1, lógica de 3,3 V. Conectar TX ao RX do CP2102, RX ao TX e GND comum. A telemetria é enviada nominalmente a cada 500 ms quando o monitoramento está ativo.
 
-```gdb
-quit
-```
+| Comando ASCII (CR ou LF ao final) | Ação |
+| --- | --- |
+| `ON`, `OFF` | Liga ou desliga monitoramento |
+| `SOUND`, `VIBRATION`, `BOTH` | Seleciona modo |
+| `STATUS` | Consulta estado |
+| `HELP` | Lista comandos |
 
-Este procedimento está documentado como roteiro de validação futura. A sessão de depuração no microcontrolador não foi concluída.
+## Validação
 
-## 12. Testes unitários
+Os módulos `test_regops`, `test_delay`, `test_alerts`, `test_buttons`, `test_hc_sr04` e `test_usart` foram aprovados em ambiente host. Os resultados não substituem ensaios físicos. A validação integrada e as capturas instrumentais permanecem pendentes.
 
-Os testes unitários são executados no computador, sem necessidade de conexão com o STM32.
-
-```bash
-make test
-```
-
-Para forçar a recompilação:
-
-```bash
-make -B test
-```
-
-### Resultados obtidos
-
-| Arquivo | Resultado |
-|---|---|
-| test_regops.c | Aprovado |
-| test_delay.c | Aprovado |
-| test_alerts.c | Aprovado |
-| test_buttons.c | Aprovado |
-| test_hc_sr04.c | Aprovado |
-| test_usart.c | Aprovado |
-
-**Resultado: seis de seis módulos aprovados.**
-
-O registro da execução encontra-se em:
-
-[Resultados dos testes de firmware](../docs/Resultados_Testes_Firmware_REV1.txt)
-
-Os testes validam aspectos da implementação de software, incluindo cálculo de distância, tratamento de falhas, debounce, classificação dos alertas e operações do driver USART.
-
-Não substituem a validação dos sinais físicos do microcontrolador.
-
-## 13. Versionamento
-
-Os arquivos-fonte, cabeçalhos, Makefile, linker script e testes fazem parte do versionamento.
-
-Os arquivos gerados automaticamente são excluídos por meio do .gitignore:
-
-- build/
-- deps/
-- *.elf
-- *.bin
-- *.map
-- *.o
-- *.d
-
-Materiais restritos do instrutor não devem ser publicados sem autorização. As atribuições e avisos de direitos autorais originais do código devem ser preservados.
-
-## 14. Situação final
-
-O firmware foi implementado e os seis módulos de testes unitários foram aprovados em ambiente computacional.
-
-Entretanto, a dificuldade de gravação no STM32 impediu a validação integrada com o hardware, a captura instrumental da UART e a demonstração de depuração com GDB.
-
-A funcionalidade física do protótipo permanece não comprovada.
-
-## 15. Documentação complementar
-
-- [README principal](../README.md)
-- [Relatório técnico](../docs/Relatorio_Tecnico_REV1_Final.pdf)
-- [Memorial de cálculos](../docs/Memorial_de_Calculos_REV1.pdf)
-- [Esquemático](../docs/Esquematico_REV1.pdf)
-- [Layout PCB](../docs/Layout_REV1.pdf)
+Para a documentação do hardware, mapa de pinos, cálculos e critérios de teste, consultar o [README principal](../README.md) e a pasta [docs](../docs/).
