@@ -1,408 +1,324 @@
-
 # Sistema Embarcado de Detecção de Obstáculos com Alertas Sonoros e Vibrotáteis
 
-**Instituição:** Universidade Federal de Uberlândia (UFU) — FEELT  
-**Disciplina:** Sistemas Embarcados I  
-**Professor:** Daniel Pereira de Carvalho  
+**Disciplina:** Sistemas Embarcados I — FEELT/UFU  
 **Autor:** Pedro Emílio de Paula Paiva  
-**Modalidade:** Trabalho individual  
-**Revisão:** REV1  
-**Última atualização:** 15/12/2026
+**Professor:** Daniel Pereira de Carvalho  
+**Revisão:** REV1 — dezembro de 2026  
+**Modalidade:** Trabalho individual
 
----
+## 1. Apresentação
 
-## 1. Apresentação do projeto
+O projeto propõe um sistema embarcado de detecção de obstáculos com o STM32F411CEU6, utilizando o sensor ultrassônico HC-SR04 para medir distâncias. A aplicação classifica a proximidade do obstáculo e aciona alertas luminosos, sonoros e vibrotáteis. A comunicação UART permite monitorar o estado do sistema e receber comandos de um computador, por meio do conversor USB-UART CP2102.
 
-O projeto consiste no desenvolvimento de um protótipo educacional de tecnologia assistiva baseado no microcontrolador STM32F411CEU6, capaz de detectar obstáculos por meio de um sensor ultrassônico HC-SR04 e fornecer alertas luminosos, sonoros e vibrotáteis.
+O objetivo acadêmico é integrar projeto elétrico, layout de PCB, programação por registradores, comunicação serial e validação. O dispositivo possui caráter educacional e não foi validado para uso como equipamento de segurança ou auxílio à mobilidade.
 
-O sistema integra hardware próprio, firmware desenvolvido em linguagem C por acesso direto aos registradores e comunicação UART bidirecional com um computador.
+### Estado do projeto
 
-O trabalho abrange as etapas de planejamento, projeto elétrico, desenvolvimento de PCB, implementação do firmware, testes unitários e documentação técnica.
+- Esquemático, layout e documentação técnica da REV1 elaborados.
+- PCB de duas camadas fabricada e recebida; montagem definitiva não concluída.
+- Firmware implementado e compilado com GCC ARM e Makefile.
+- Seis módulos de testes unitários aprovados no computador.
+- Black Pill e CP2102 com conectores soldados; CP2102 submetido a verificações preliminares de continuidade e isolamento.
+- ST-Link reconhecido pelo Windows e pelo WSL; validação integral da gravação, depuração e operação física não documentada neste README.
+- Validação experimental integrada e captura instrumental da UART ainda pendentes.
 
-## 2. Objetivos
-
-- Desenvolver um sistema embarcado baseado na família STM32.
-- Projetar o esquemático completo e uma PCB de duas camadas.
-- Configurar GPIO, temporizadores e USART por registradores.
-- Implementar a medição de distância por ultrassom.
-- Acionar alertas conforme a proximidade de obstáculos.
-- Implementar comunicação serial bidirecional.
-- Desenvolver firmware modular e testes unitários.
-- Documentar os resultados e as limitações do projeto.
-
-## 3. Arquitetura do sistema
+## 2. Arquitetura e funcionamento
 
 ```mermaid
-flowchart TD
-    F["Alimentação 5 V"] --> STM["STM32F411 Black Pill"]
-    F --> HC["HC-SR04"]
-    F --> BUZ["Buzzer 5 V"]
-    F --> REG["Regulador 3 V"]
-    REG --> MOT["Motor vibratório"]
-    STM -->|TRIG| HC
-    HC -->|ECHO / Divisor resistivo| STM
-    BTN["Dois botões"] --> STM
-    STM --> LED["LEDs verde, amarelo e vermelho"]
-    STM --> Q1["MOSFET Q1"]
-    STM --> Q2["MOSFET Q2"]
-    Q1 --> MOT
-    Q2 --> BUZ
-    STM <-->|USART1| CP["CP2102"]
-    CP <--> PC["Computador"]
-    SWD["ST-Link / SWD"] <--> STM
+flowchart LR
+    F[Alimentação 5 V] --> MCU[Black Pill STM32F411]
+    F --> S[HC-SR04]
+    F --> B[Buzzer 5 V]
+    F --> R[AMS1117-ADJ: 3 V]
+    R --> M[Motor vibratório]
+    MCU -->|TRIG| S
+    S -->|ECHO via divisor| MCU
+    BT[Dois botões] --> MCU
+    MCU --> L[Três LEDs]
+    MCU --> Q1[MOSFET Q1]
+    Q1 -->|Acionamento| M
+    MCU --> Q2[MOSFET Q2]
+    Q2 -->|Acionamento| B
+    MCU <-->|USART1| U[CP2102]
+    U <-->|USB| PC[Computador]
+    ST[ST-Link] <-->|SWD| MCU
 ```
 
-## 4. Hardware
+O firmware inicia com monitoramento desativado e modo de alerta `BOTH`. Com o monitoramento ativo, o STM32 realiza medições ultrassônicas, classifica a distância e atualiza os alertas. Os botões e os comandos UART permitem alterar o funcionamento do sistema.
 
-O hardware foi desenvolvido no Altium Designer, utilizando uma placa Black Pill STM32F411CEU6 integrada a uma PCB própria.
+| Estado | Distância válida | LED | Alertas habilitados |
+| --- | --- | --- | --- |
+| SAFE | > 50 cm | Verde | Desligados |
+| WARNING | > 20 cm e ≤ 50 cm | Amarelo | Intermitência lenta |
+| DANGER | ≤ 20 cm | Vermelho | Intermitência rápida |
+| FAULT | Leitura inválida ou timeout | Amarelo intermitente | Padrão de falha |
+| OFF | Monitoramento desativado | Desligados | Desligados |
 
-### 4.1 Componentes principais
+Os modos `SOUND`, `VIBRATION` e `BOTH` determinam quais atuadores são habilitados. As faixas e temporizações são parâmetros implementados no código, não resultados de medições físicas.
 
-| Componente | Função |
-|---|---|
-| STM32F411CEU6 | Processamento e controle |
-| HC-SR04 | Medição de distância |
-| LEDs | Sinalização visual |
-| Buzzer ativo 5 V | Alerta sonoro |
-| Motor vibratório 3 V | Alerta tátil |
-| Dois botões táteis | Controle do monitoramento e modo |
-| AO3400A | Acionamento das cargas |
-| AMS1117 ajustável | Regulação da alimentação do motor |
-| CP2102 | Comunicação USB-UART |
-| ST-Link | Programação e depuração SWD |
+## 3. Hardware
 
-### 4.2 Mapeamento dos pinos
+### 3.1 Plataforma
 
-| Pino STM32 | Função | Configuração |
-|---|---|---|
-| PA0 | LED verde | Saída digital |
-| PA1 | LED amarelo | Saída digital |
-| PA2 | LED vermelho | Saída digital |
-| PB0 | TRIG do HC-SR04 | Saída digital |
-| PB1 | ECHO do HC-SR04 | Entrada digital protegida por divisor |
-| PB5 | Motor vibratório | Saída digital |
-| PB6 | Buzzer | Saída digital |
-| PB7 | Botão de monitoramento | Entrada com pull-up |
-| PB8 | Botão de modo | Entrada com pull-up |
-| PA9 | USART1 TX | Função alternativa AF7 |
-| PA10 | USART1 RX | Função alternativa AF7 |
+O STM32F411CEU6 (ARM Cortex-M4, 512 KiB Flash e 128 KiB SRAM) foi escolhido pela disponibilidade do módulo Black Pill, custo acessível, quantidade de GPIOs, temporizadores, USART e interface SWD. O firmware utiliza como referência o oscilador interno HSI de 16 MHz. O módulo integra o circuito básico do microcontrolador; a PCB própria realiza a conexão e o condicionamento dos periféricos.
 
-Os sinais lógicos do microcontrolador operam em 3,3 V. O divisor resistivo do sinal ECHO utiliza resistores de 10 kΩ e 18 kΩ para reduzir a tensão nominal de 5 V para aproximadamente 3,21 V.
+### 3.2 Mapeamento de pinos
 
-### 4.3 Projeto da PCB
+| Pino | Função | Direção / nível | Conexão |
+| --- | --- | --- | --- |
+| PA0 | LED verde | Saída, 3,3 V | R3 / D1 |
+| PA1 | LED amarelo | Saída, 3,3 V | R4 / D2 |
+| PA2 | LED vermelho | Saída, 3,3 V | R5 / D3 |
+| PB0 | HC_TRIG | Saída, 3,3 V | J1.2 |
+| PB1 | HC_ECHO | Entrada, divisor para 3,21 V nominal | J1.3 |
+| PB5 | MOTOR_CTRL | Saída, 3,3 V | Q1 / J2 |
+| PB6 | BUZZER_CTRL | Saída, 3,3 V | Q2 / BZ1 |
+| PB7 | BTN_MONITOR | Entrada pull-up, ativa em zero | SW1 |
+| PB8 | BTN_MODO | Entrada pull-up, ativa em zero | SW2 |
+| PA9 | USART1_TX | Saída AF7, 3,3 V | J3.1 / RX CP2102 |
+| PA10 | USART1_RX | Entrada AF7, 3,3 V | J3.2 / TX CP2102 |
+| GND | Referência comum | 0 V | J1.4 / J3.3 / retornos |
 
-| Característica | Especificação |
-|---|---|
-| Dimensões | 80 × 60 mm |
-| Número de camadas | 2 |
-| Substrato previsto | FR-4 |
-| Espessura nominal | 1,6 mm |
-| Clearance elétrico | 0,30 mm |
-| Largura mínima geral | 0,30 mm |
-| Plano de terra | Bottom Layer |
-| Furos de fixação | 4 × 3,2 mm |
-| DRC | Zero violações nas regras verificadas |
+### 3.3 Dimensionamento elétrico
 
-#### Visualização superior
+- **Sensor:** HC-SR04 alimentado com 5 V. O divisor R1 = 10 kΩ e R2 = 18 kΩ reduz nominalmente o ECHO de 5 V para 3,2143 V.
+- **LEDs:** R3, R4 e R5 de 470 Ω limitam a corrente dos LEDs.
+- **Botões:** entradas com pull-up interno e debounce de 50 ms por software.
+- **Atuadores:** dois MOSFETs AO3400A em chaveamento low-side, resistores de gate de 100 Ω, pull-down de 100 kΩ e diodos Schottky 1N5819 de roda livre.
+- **Regulador do motor:** AMS1117-ADJ com R10 = 120 Ω e R11 + R12 = 150 Ω + 18 Ω, saída nominal calculada de 3,0092 V. Capacitores de 10 µF, 47 µF e 100 nF.
+- **Consumo estimado:** 185,47 mA em regime e 305,47 mA na partida, conforme hipóteses do memorial de cálculos. Esses valores não foram medidos. A estabilidade do regulador, a corrente de partida e as tensões reais precisam ser validadas.
 
-![PCB superior](docs/PCB_3D_Top.png)
+Não foi identificado fusível ou TVS dedicado na REV1. A primeira energização da placa montada deve ser realizada com limitação de corrente e verificação das redes de alimentação.
 
-#### Visualização inferior
+### 3.4 PCB
 
-![PCB inferior](docs/PCB_3D_Bot.png)
+O layout foi desenvolvido no Altium Designer, com dimensão projetada de 80 × 60 mm, duas camadas de cobre e plano de terra na camada inferior. A documentação prevê espaçamento de 0,30 mm, trilhas gerais de 0,30 mm e trilhas de alimentação/motor de pelo menos 0,50 mm.
 
-### 4.4 Fabricação
+- ERC: compilação do esquemático sem erros registrados.
+- DRC: 0 advertências e 0 violações nas regras configuradas.
+- Arquivos CAD, Gerbers, furação, contorno da placa e documentação de fabricação gerados.
+- A PCB recebida não possui metalização dos furos; as interligações entre camadas devem ser realizadas manualmente durante a montagem e verificadas por continuidade.
 
-A PCB REV1 foi enviada para fabricação, com orçamento aprovado de R$ 71,88.
+![Vista 3D superior da REV1](docs/PCB_3D_Top.png)
 
-A fabricação contratada não inclui metalização dos furos. Portanto, a montagem exige atenção às conexões entre as duas faces e posterior verificação de continuidade elétrica.
+![Vista 3D inferior da REV1](docs/PCB_3D_Bot.png)
 
-A aprovação das regras do CAD não substitui a validação elétrica da placa fabricada.
+## 4. Firmware
 
-## 5. Firmware
+O firmware foi desenvolvido em C, com acesso direto aos registradores, sem STM32CubeMX ou HAL da ST. A pasta `hal/` contém abstrações próprias, organizadas a partir da arquitetura didática disponibilizada pelo professor.
 
-O firmware foi implementado em C, utilizando acesso direto aos registradores do STM32, sem STM32Cube HAL ou CubeMX para configuração dos periféricos obrigatórios.
+| Camada | Responsabilidade |
+| --- | --- |
+| `armv7m/` | Operações de registradores, NVIC e SysTick |
+| `stm32/` | Drivers GPIO, RCC, TIM2 e USART1 |
+| `bsp/` | Mapa de pinos e parâmetros específicos da Black Pill |
+| `hal/` | GPIO digital, delay, botões, sensor e alertas |
+| `app/` | Lógica do detector, comandos UART e telemetria |
+| `tests/` | Testes unitários no computador |
+| `startup.c` e linker script | Vetores, inicialização e organização de memória |
 
-### 5.1 Periféricos utilizados
+O `main.c` inicializa o SysTick, chama `setup()` e executa `loop()` continuamente. O RCC habilita os clocks dos periféricos; o GPIO utiliza MODER, PUPDR, AFR, IDR e BSRR. O SysTick fornece a base de 1 ms; o TIM2 utiliza prescaler 15 para obter um contador nominal de 1 MHz. A recepção da USART1 utiliza interrupção e buffer circular de 128 posições.
 
-- RCC: habilitação dos clocks.
-- GPIO: leitura e acionamento dos dispositivos.
-- SysTick: referência temporal em milissegundos.
-- TIM2: temporização em microssegundos.
-- USART1: comunicação serial.
-- NVIC: gerenciamento de interrupções.
+### Medição da distância
 
-### 5.2 Arquitetura do firmware
+O HC-SR04 recebe um pulso TRIG de 12 µs. A duração do ECHO é medida por polling com referência do TIM2 e timeout de 30 ms em cada espera. Considerando a velocidade do som de 343 m/s, a distância é calculada em milímetros mediante aritmética inteira:
 
-| Diretório | Responsabilidade |
-|---|---|
-| app/ | Lógica principal da aplicação |
-| armv7m/ | Recursos da arquitetura ARM |
-| bsp/ | Configuração e mapeamento da placa |
-| hal/ | Abstrações próprias de hardware |
-| stm32/ | Drivers dos periféricos STM32 |
-| tests/ | Testes unitários |
+```text
+distancia_mm = (tempo_us × 343 + 1000) / 2000
+```
 
-A camada hal/ contém abstrações próprias e não corresponde à biblioteca STM32Cube HAL.
+O firmware aceita distâncias de 20 a 4000 mm, com intervalo nominal de 100 ms entre medições. Leituras inválidas levam ao estado de falha, e não ao estado seguro.
 
-A estrutura didática utilizada como base mantém as atribuições originais presentes nos arquivos-fonte.
+## 5. Comunicação UART
 
-### 5.3 Medição de distância
+A USART1 opera em 115200 bit/s, 8 bits de dados, sem paridade e 1 stop bit (8N1), sem endereçamento de barramento. Um quadro contém 1 start bit, 8 bits de dados e 1 stop bit. A duração nominal de um bit é 8,6806 µs; a de um quadro é 86,8056 µs. São valores calculados, ainda não medidos com analisador lógico ou osciloscópio.
 
-A distância é calculada a partir do tempo de propagação do pulso ultrassônico:
+| CP2102 | Black Pill |
+| --- | --- |
+| RXI | PA9 (TX) |
+| TXD | PA10 (RX) |
+| GND | GND |
 
-$$
-d = \frac{v \cdot t}{2}
-$$
-
-Considerando a velocidade nominal do som de 343 m/s, o firmware calcula a distância em milímetros utilizando o tempo medido pelo TIM2.
-
-| Parâmetro | Valor |
-|---|---|
-| Clock nominal | 16 MHz |
-| Frequência do TIM2 | 1 MHz |
-| Pulso TRIG | 12 µs |
-| Timeout de cada espera do ECHO | 30 ms |
-| Intervalo nominal de medição | 100 ms |
-| Faixa válida | 2 a 400 cm |
-| Debounce dos botões | 50 ms |
-
-### 5.4 Estados de funcionamento
-
-| Estado | Distância válida | LED | Alertas selecionados |
-|---|---|---|---|
-| SAFE | Acima de 50 cm | Verde | Desligados |
-| WARNING | Acima de 20 até 50 cm | Amarelo | Intermitência lenta |
-| DANGER | Até 20 cm | Vermelho | Intermitência rápida |
-| FAULT | Medição inválida | Amarelo intermitente | Padrão de falha |
-| OFF | Monitoramento desativado | Desligado | Desligados |
-
-O sistema permite selecionar três modos de alerta:
-
-- SOUND: sonoro.
-- VIBRATION: vibratório.
-- BOTH: sonoro e vibratório.
-
-## 6. Comunicação UART
-
-A comunicação foi implementada por meio da USART1, com transmissão por polling e recepção por interrupção.
-
-| Parâmetro | Configuração |
-|---|---|
-| Interface | USART1 |
-| Baud rate | 115200 bit/s |
-| Bits de dados | 8 |
-| Paridade | Nenhuma |
-| Stop bits | 1 |
-| Controle de fluxo | Nenhum |
-| Buffer circular de recepção | 128 posições |
-| Intervalo nominal de telemetria | 500 ms |
-
-### 6.1 Comandos implementados
+As alimentações do CP2102 não devem ser interligadas às da Black Pill quando ambos forem alimentados separadamente. O GND deve ser comum.
 
 | Comando | Função |
-|---|---|
-| ON | Ativar monitoramento |
-| OFF | Desativar monitoramento |
-| SOUND | Selecionar alerta sonoro |
-| VIBRATION | Selecionar alerta vibratório |
-| BOTH | Selecionar ambos os alertas |
-| STATUS | Solicitar estado do sistema |
-| HELP | Exibir comandos disponíveis |
+| --- | --- |
+| `ON` / `OFF` | Ativa / desativa o monitoramento |
+| `SOUND` | Seleciona alerta sonoro |
+| `VIBRATION` | Seleciona alerta vibratório |
+| `BOTH` | Seleciona os dois alertas |
+| `STATUS` | Consulta o estado atual |
+| `HELP` | Exibe os comandos disponíveis |
 
-Exemplo teórico de mensagem gerada pelo firmware:
+Os comandos são ASCII, terminados por CR ou LF. Com o monitoramento ativo, a telemetria é enviada nominalmente a cada 500 ms.
+
+Exemplo ilustrativo do formato de mensagem (não é captura experimental):
 
 ```text
 MONITOR: ON | DIST: 65.0 cm | STATUS: SAFE | MODE: BOTH
 ```
 
-O exemplo representa o formato implementado no código, não uma captura experimental.
+## 6. Reprodução do firmware
 
-## 7. Compilação e gravação
+### Dependências
 
-### 7.1 Ferramentas necessárias
+- GCC ARM (`arm-none-eabi-gcc`), GNU Make, GCC nativo (testes), OpenOCD e GDB compatível com ARM.
+- ST-Link V2, Black Pill STM32F411CEU6 e conexão SWD para gravação e depuração.
+- Ambiente Linux ou WSL 2 (com USBIPD-WIN configurado para acesso ao ST-Link).
 
-- WSL/Ubuntu ou ambiente Linux equivalente.
-- arm-none-eabi-gcc.
-- GNU Make.
-- GCC para testes unitários em computador.
-- OpenOCD.
-- GDB para ARM.
-- ST-Link.
-
-### 7.2 Compilação
-
-Na raiz do repositório:
+Em Ubuntu:
 
 ```bash
-cd firmware
-make
+sudo apt update
+sudo apt install git make gcc gcc-arm-none-eabi binutils-arm-none-eabi openocd gdb-multiarch usbutils
 ```
 
-### 7.3 Testes unitários
+### Compilação e testes
 
 ```bash
+git clone https://github.com/pedroepaiva/Detector-Obstaculo-STM32.git
+cd Detector-Obstaculo-STM32/firmware
+make -B
+make size
+make symbols
 make test
 ```
 
-Para forçar a recompilação dos testes:
+A compilação gera `detector_obstaculos.elf`, `detector_obstaculos.bin` e `detector_obstaculos.map`. Na compilação registrada, `make size` apresentou 8048 bytes em `text`, 4 em `data` e 256 em `bss` (os valores podem variar conforme a versão do código e da toolchain).
 
-```bash
-make -B test
+### Gravação pelo ST-Link
+
+Com a Black Pill alimentada por uma única fonte adequada, conectar SWDIO (DIO), SWCLK (SCK) e GND ao ST-Link. Quando o adaptador fornece alimentação de 3,3 V, ela pode ser utilizada para a placa isolada, sem alimentação simultânea via USB-C. Verificar a pinagem e a alimentação do adaptador antes de conectar.
+
+No Windows com WSL 2, conectar o ST-Link, abrir o Ubuntu e, no PowerShell com permissão administrativa para o compartilhamento, executar:
+
+```powershell
+usbipd list
+usbipd bind --busid <BUSID>
+usbipd attach --wsl --busid <BUSID>
 ```
 
-### 7.4 Gravação
+Substituir `<BUSID>` pelo identificador exibido por `usbipd list`. No Ubuntu, executar `lsusb` para confirmar o reconhecimento do ST-Link.
 
-Com o ST-Link conectado pela interface SWD:
+Na pasta `firmware/`:
 
 ```bash
 make flash
 ```
 
-A rotina de gravação utiliza OpenOCD. A gravação bem-sucedida no microcontrolador não foi confirmada até a entrega acadêmica.
-
-### 7.5 Consumo de memória
+Caso seja necessário reduzir a velocidade da interface SWD:
 
 ```bash
-make size
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "adapter speed 100" -c "program detector_obstaculos.elf verify reset exit"
 ```
 
-## 8. Resultados e validação
+O procedimento deve finalizar com a confirmação da verificação da gravação. O reconhecimento por `lsusb` isoladamente não comprova que o firmware foi gravado.
 
-### 8.1 Verificação do hardware
+### Depuração (roteiro previsto)
 
-- Compilação do esquemático sem erros registrados.
-- DRC com zero advertências e zero violações nas regras verificadas.
-- Geração dos Gerbers e arquivos de furação.
-- Inspeção das visualizações 3D.
-- Conferência dimensional dos footprints selecionados.
-- Verificação preliminar de continuidade da Black Pill.
+Em um terminal, iniciar:
 
-### 8.2 Testes unitários do firmware
+```bash
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "adapter speed 100"
+```
 
-Os seis módulos de testes foram recompilados e executados com sucesso em ambiente de computador.
+Em outro terminal, na pasta `firmware/`:
 
-| Módulo | Resultado |
-|---|---|
-| Operações com registradores | Aprovado |
-| Delay | Aprovado |
-| Alertas | Aprovado |
-| Botões e debounce | Aprovado |
-| HC-SR04 | Aprovado |
-| USART1 | Aprovado |
+```bash
+gdb-multiarch detector_obstaculos.elf
+```
 
-**Resultado: 6 de 6 módulos aprovados.**
+No GDB, após conectar ao alvo:
 
-O registro completo está disponível no arquivo:
+```gdb
+target remote localhost:3333
+monitor reset halt
+break loop
+continue
+print g_millis
+print monitor_ativo
+print distancia_mm
+x/wx 0x40020000
+x/wx 0x40011008
+```
 
-[Resultados dos testes unitários](docs/Resultados_Testes_Firmware_REV1.txt)
+Os dois últimos comandos leem GPIOA_MODER e USART1_BRR, respectivamente. A sessão deve ser registrada com evidências reais; este roteiro não representa uma depuração já realizada.
 
-Esses testes validam aspectos da implementação de software, mas não comprovam o funcionamento físico dos periféricos.
+## 7. Validação e resultados
 
-### 8.3 Limitações experimentais
+### Testes realizados
 
-Durante a etapa de integração, não foi possível concluir a gravação do firmware na Black Pill dentro do prazo acadêmico.
+A execução de `make test` em ambiente host, registrada em 15/12/2026, aprovou os seis módulos:
 
-Consequentemente, permaneceram não concluídos:
+| Módulo | Cobertura | Resultado |
+| --- | --- | --- |
+| Regops | Operações de registradores | Aprovado |
+| Delay | Ticks, espera e overflow | Aprovado |
+| Alertas | Faixas, modos, falhas e temporização | Aprovado (12 grupos) |
+| Botões | Debounce e eventos | Aprovado (13 grupos) |
+| HC-SR04 | Conversão de distância e timeouts | Aprovado (14 grupos) |
+| USART1 | Inicialização, buffer circular, erros e transmissão | Aprovado (18 grupos) |
 
-- Validação integrada do hardware e firmware.
-- Medições físicas de distância.
-- Testes dos alertas no protótipo.
-- Capturas da comunicação UART por analisador lógico ou osciloscópio.
-- Demonstração de depuração com GDB/OpenOCD.
+Exemplos de resultados de conversão de distância em testes com ECHO simulado:
 
-A causa da falha de gravação não foi definitivamente identificada.
+| ECHO simulado (µs) | Distância esperada (mm) | Distância obtida (mm) |
+| ---: | ---: | ---: |
+| 117 | 20 | 20 |
+| 1000 | 172 | 172 |
+| 2000 | 343 | 343 |
+| 5000 | 858 | 858 |
+| 10000 | 1715 | 1715 |
+| 23324 | 4000 | 4000 |
 
-## 9. Documentação técnica
+Esses testes utilizaram dependências simuladas no computador. Portanto, não caracterizam medições físicas do sensor, níveis elétricos ou temporização real da UART.
 
-| Documento | Arquivo |
-|---|---|
-| Relatório técnico final | [PDF](docs/Relatorio_Tecnico_REV1_Final.pdf) |
-| Relatório editável | [DOCX](docs/Relatorio_Tecnico_REV1_Final.docx) |
-| Memorial de cálculos | [PDF](docs/Memorial_de_Calculos_REV1.pdf) |
-| Esquemático completo | [PDF](docs/Esquematico_REV1.pdf) |
-| Layout da PCB | [PDF](docs/Layout_REV1.pdf) |
-| Lista de materiais — BOM | [XLSX](docs/BOM_REV1_Final.xlsx) |
-| Relatório DRC | [PDF](docs/DRC_REV1.pdf) |
-| Evidência ERC | [PNG](docs/ERC_REV1.png) |
-| Visualização 3D superior | [PNG](docs/PCB_3D_Top.png) |
-| Visualização 3D inferior | [PNG](docs/PCB_3D_Bot.png) |
-| Testes unitários | [TXT](docs/Resultados_Testes_Firmware_REV1.txt) |
+### Plano de validação experimental
 
-## 10. Organização do repositório
+| Ensaio | Critério previsto | Situação |
+| --- | --- | --- |
+| Alimentação e continuidade da PCB | Tensões nominais, ausência de curtos e continuidade entre camadas | Pendente |
+| Gravação e depuração SWD | Verificação da Flash, breakpoint, variáveis e registradores | Evidência não consolidada |
+| Botões | Um evento por pressionamento | Pendente no circuito integrado |
+| HC-SR04 | Comparação com referência; erro absoluto ≤ 2 cm de 10 a 100 cm | Pendente |
+| LEDs e atuadores | Alertas correspondentes às faixas e ao modo selecionado | Pendente |
+| USART1 | Comunicação real com PC e captura 8N1 a 115200 bit/s | Pendente |
+| Integração | Sensor, GPIO, alertas e UART operando em conjunto | Pendente |
+
+A montagem definitiva não foi concluída, de modo que a validação experimental do sistema permanece parcial. A PCB fabricada, o build e os testes unitários demonstram etapas distintas do desenvolvimento, mas não comprovam o funcionamento completo do protótipo.
+
+## 8. Organização do repositório e documentação
 
 ```text
 Detector-Obstaculo-STM32/
-├── hardware/
-│   ├── Altium/
-│   └── Fabricacao/
-├── firmware/
-│   ├── app/
-│   ├── armv7m/
-│   ├── bsp/
-│   ├── hal/
-│   ├── stm32/
-│   ├── tests/
-│   ├── main.c
-│   ├── startup.c
-│   ├── stm32f411-flash.ld
-│   ├── Makefile
-│   └── README.md
-├── docs/
-├── testes/
-├── .gitignore
+├── docs/       Documentos técnicos e imagens
+├── firmware/   Código-fonte, Makefile e testes unitários
+├── hardware/   Projeto Altium e arquivos de fabricação
+├── testes/     Registros e evidências de testes
 └── README.md
 ```
 
-## 11. Atendimento aos requisitos da disciplina
+Documentação REV1:
 
-| Requisito | Situação |
-|---|---|
-| Plataforma STM32 | Selecionada e documentada |
-| Esquemático | Concluído |
-| PCB própria de duas camadas | Concluída no CAD |
-| ERC e DRC | Realizados |
-| Gerbers e BOM | Concluídos |
-| GPIO por registradores | Implementado |
-| UART por registradores | Implementada |
-| Firmware modular | Implementado |
-| Temporizadores | Implementados |
-| Recepção UART por interrupção | Implementada |
-| Testes unitários | Seis módulos aprovados |
-| Relatório técnico | Concluído |
-| Fabricação | Solicitada |
-| Integração física | Não validada |
-| Validação instrumental | Não realizada |
-| Depuração no alvo | Não demonstrada |
+- [Esquemático](docs/Esquematico_REV1.pdf)
+- [Layout](docs/Layout_REV1.pdf)
+- [Memorial de cálculos](docs/Memorial_de_Calculos_REV1.pdf)
+- [BOM](docs/BOM_REV1_Final.xlsx)
+- [Registro ERC](docs/ERC_REV1.png)
+- [Relatório DRC](docs/DRC_REV1.pdf)
+- [Firmware](firmware/)
+- [Arquivos de hardware e fabricação](hardware/)
+- [Evidências de testes](testes/)
 
-## 12. Contribuição individual
+## 9. Contribuição individual
 
-O trabalho foi desenvolvido individualmente por Pedro Emílio de Paula Paiva, responsável por:
+| Frente | Responsabilidade do autor |
+| --- | --- |
+| Hardware | Seleção dos componentes, dimensionamento, esquemático, footprints, layout, ERC/DRC e fabricação da PCB |
+| Firmware | Adaptação da base didática, implementação dos drivers, mapeamento dos pinos, aplicação e testes unitários |
+| Validação e documentação | Plano de testes, verificações CAD, testes de software, organização do GitHub e elaboração do relatório |
 
-- Planejamento e definição do projeto.
-- Seleção e dimensionamento dos componentes.
-- Desenvolvimento do esquemático e da PCB.
-- Preparação dos arquivos de fabricação.
-- Desenvolvimento e adaptação do firmware.
-- Verificações CAD e testes de software.
-- Elaboração do memorial de cálculos e relatório técnico.
-- Organização e versionamento do repositório.
+O trabalho foi desenvolvido individualmente. A arquitetura e os arquivos provenientes das atividades da disciplina mantêm os créditos ao professor Daniel Pereira de Carvalho.
 
-## 13. Referências técnicas
+## 10. Conclusão
 
-- [Datasheet STM32F411](https://www.st.com/resource/en/datasheet/stm32f411ce.pdf)
-- [Documentação STM32F411 — STMicroelectronics](https://www.st.com/en/microcontrollers-microprocessors/stm32f411/documentation.html)
-- [Datasheet HC-SR04](https://www.mouser.com/datasheet/2/813/HCSR04-2307007.pdf)
-- [Datasheet AO3400A](https://www.aosmd.com/sites/default/files/res/datasheets/AO3400A.pdf)
-
-As demais referências e os cálculos de dimensionamento encontram-se no memorial de cálculos.
-
-## 14. Considerações finais
-
-O projeto resultou no desenvolvimento de um hardware próprio de duas camadas, firmware modular por registradores e documentação técnica completa das etapas realizadas.
-
-As verificações do CAD e os testes unitários apresentaram resultados positivos. Entretanto, a dificuldade de gravação no STM32 impediu a conclusão da validação experimental.
-
-O projeto apresenta, portanto, resultados parciais de validação e possibilidades de continuidade para montagem, integração e testes físicos.
-
-Trata-se de um protótipo acadêmico e demonstrativo, não certificado para utilização como dispositivo de segurança ou auxílio autônomo à mobilidade.
+A REV1 consolidou o projeto elétrico, o layout de duas camadas, a fabricação da PCB e o firmware modular com GPIO, temporização e comunicação UART. A compilação e os testes unitários foram concluídos com sucesso. Permanecem como próximas etapas a montagem, a confirmação da operação no alvo e a validação física e instrumental integrada, necessárias para demonstrar o funcionamento completo do sistema.
